@@ -211,7 +211,7 @@ Code:
 |------|--------------|---------------|
 | `list_files` | The files a board is built from, with their sizes; whether the board has its own set of files | `board` |
 | `read_file` | The text of a file | `name`, `board` |
-| `write_file` | Creates or replaces a file: `sketch.ino` and `.h`, `.hpp`, `.c`, `.cpp` files; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB | `name`, `content`, `board` |
+| `write_file` | Creates or replaces a file: `sketch.ino` and `.h`, `.hpp`, `.c`, `.cpp` files; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly | `name`, `content`, `board` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`) | `name`, `board` |
 
 Simulation:
