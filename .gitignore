@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+*.local
+.env
+
+# The npm package (scripts/build-npm.mjs copies it in)
+npm/LICENSE
+
+# npm pack output
+*.tgz

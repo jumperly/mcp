@@ -1,0 +1,27 @@
+{
+  "name": "@jumperly/mcp",
+  "version": "0.1.0",
+  "description": "MCP server of the Jumperly circuit editor and microcontroller simulator: lets an AI agent build circuits, write code and run the simulation in the editor open in your browser.",
+  "license": "MIT",
+  "homepage": "https://jumperly.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jumperly/mcp.git"
+  },
+  "bugs": "https://github.com/jumperly/mcp/issues",
+  "keywords": [
+    "jumperly",
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "ai-agent",
+    "esp32",
+    "arduino",
+    "simulator",
+    "circuit"
+  ],
+  "bin": { "jumperly-mcp": "dist/jumperly-mcp.cjs" },
+  "scripts": { "prepublishOnly": "node ../scripts/prepublish-check.mjs" },
+  "files": ["dist/", "LICENSE", "README.md"],
+  "engines": { "node": ">=22" }
+}

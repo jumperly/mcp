@@ -1,0 +1,380 @@
+# @jumperly/mcp
+
+The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
+in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
+client) work in the Jumperly editor open in your browser: find parts, place and wire them, write the
+sketch, build and run the simulation, read the Serial output, press buttons. The tools run in the
+editor tab, so you watch the circuit appear on the canvas and can step in at any time; every change
+the agent makes to the circuit is a step you can undo.
+
+```
+your agent (Claude Code, Cursor, ...)
+   |  MCP over stdin and stdout
+jumperly-mcp (this package, on your computer)
+   |  WebSocket ws://127.0.0.1:3010
+the Jumperly editor in a browser tab (app.jumperly.dev)
+```
+
+No account, no API key, no settings. It needs Node.js 22 or newer and a browser; the bridge opens
+the editor for you.
+
+## Install
+
+Add the server to your agent once; the agent starts it by itself.
+
+### Claude Code
+
+```sh
+claude mcp add --transport stdio jumperly -- npx -y @jumperly/mcp
+```
+
+This adds the server for you in the current project (the `local` scope); add `--scope user` before
+the name to have it in every project. `claude mcp list` shows whether it starts.
+
+### Claude Desktop
+
+Open **Settings** > **Developer** > **Edit Config** and add the server to
+`claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "jumperly": {
+      "command": "npx",
+      "args": ["-y", "@jumperly/mcp"]
+    }
+  }
+}
+```
+
+Then quit Claude Desktop completely and start it again. What the bridge writes to stderr (errors, the
+pairing link) is in `mcp-server-jumperly.log` in Claude Desktop's log folder
+(`~/Library/Logs/Claude` on macOS, `%APPDATA%\Claude\logs` on Windows, `~/.config/Claude/logs` on
+Linux).
+
+### Cursor
+
+`~/.cursor/mcp.json` for every project, or `.cursor/mcp.json` in a project:
+
+```json
+{
+  "mcpServers": {
+    "jumperly": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@jumperly/mcp"]
+    }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+`.mcp.json` at the root of the workspace, or `~/.copilot/mcp-config.json` for every workspace:
+
+```json
+{
+  "mcpServers": {
+    "jumperly": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@jumperly/mcp"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+The guided way: run **MCP: Add Server** from the Command Palette, choose **Command (stdio)** and enter
+`npx -y @jumperly/mcp`. VS Code's older, editor-managed configuration (`.vscode/mcp.json` in the
+workspace, `mcp.json` of the profile) takes the same `type`, `command` and `args` under
+`"servers"` instead of `"mcpServers"`.
+
+### Codex
+
+```sh
+codex mcp add jumperly -- npx -y @jumperly/mcp
+```
+
+Codex gives a tool call 60 s by default, which is too short for the first call (it may wait for you
+to allow the agent in the browser) and for a long build. Raise it in `~/.codex/config.toml`
+(`.codex/config.toml` in a trusted project), where the server can also be added by hand:
+
+```toml
+[mcp_servers.jumperly]
+command = "npx"
+args = ["-y", "@jumperly/mcp"]
+# npx downloads the package on the first start.
+startup_timeout_sec = 30
+tool_timeout_sec = 240
+```
+
+### Other clients
+
+Any MCP client that starts local (stdio) servers: the command is `npx`, the arguments are
+`-y @jumperly/mcp`. If the client limits the time of a tool call, allow 240 s (a first call may
+wait for you to allow the agent and then run for up to 120 s; calling `open_editor` first keeps the
+later calls short).
+
+## Pairing
+
+1. On its first start the bridge creates a pairing code (26 random characters, 130 bits) and saves
+   it in `~/.jumperly/mcp.json`, readable only by you. The code stays until you replace it
+   (`--new-code`).
+2. When the agent calls a Jumperly tool and no editor tab is connected, the bridge waits a few
+   seconds for one, then opens the pairing link `https://app.jumperly.dev/#agent=<code>` in your
+   default browser (at most once in 2 minutes) and waits up to 90 s for you.
+3. The editor asks **Connect an AI agent?** Choose **Allow**. The editor takes the code out of the
+   address bar at once; the part of a link after `#` is never sent to the Jumperly server.
+4. If Jumperly is already open in another tab, the new tab passes the request on: the question shows
+   in the open tab, and the new tab says **Confirm the connection in the other tab** (you can close
+   it).
+5. From then on the tab remembers the pairing (in this browser) and connects by itself whenever the
+   editor is open and the agent's bridge runs. A pairing link with the same code connects without
+   asking again; if Jumperly is already open in another tab, that tab connects and the new one can
+   be closed.
+
+The indicator in the editor's top bar, left of the language switch, shows the state: **Agent
+connected**, **Waiting for the agent**, **Agent is off**, **The agent is using another tab** or
+**Another program holds the agent port**. It blinks while a call of the agent runs. Its menu lists
+the recent actions (the last 20, each with its outcome).
+
+### Taking the consent back
+
+In the indicator menu:
+
+- **Turn off** disconnects the tab and keeps the agent off in this browser, also after a reload;
+  **Turn on** connects again. While the agent is off, a pairing link asks again.
+- **Forget the agent** removes the pairing from this browser; the next pairing link asks again.
+
+`npx -y @jumperly/mcp --new-code` replaces the pairing code: every tab paired before has to pair
+again (the bridge opens the new link on the next call). Until then such a tab shows **Another
+program holds the agent port**: that is the old code, not another program, and the new link fixes
+it. Restart the other agent sessions too: a bridge that still runs holds the port with the old code.
+
+### Undo and Restore
+
+- The circuit edits of one tool call are one undo step in the editor (Ctrl+Z), in the same history
+  as your own edits. Code files are not in the undo history (Restore below covers them). While a
+  simulation runs the circuit cannot be edited and undo is not available.
+- Before the agent first changes the circuit or the code files, the tab remembers both.
+  **Restore** in the indicator menu (after a confirmation) brings them back to that moment; it
+  is not available while a simulation runs. Undo after a Restore brings the circuit back (with the
+  files of boards that keep their own set of files), but not the project's code files.
+- That snapshot lives in the tab's memory only: a reload, opening another project, a new consent
+  or another pairing code drops it, and the next change of the agent takes a new one. It belongs to
+  the project, not to the pairing: after **Forget the agent** the menu still offers Restore while
+  the snapshot lives. A reconnection of the same pairing keeps it, so a reconnection you do not see (the
+  bridge restarted, another agent session took over) cannot make your code from before the agent
+  unrecoverable.
+
+## Tools
+
+The tool list comes from the editor, not from this package: when the agent connects, the bridge reads
+`<JUMPERLY_APP_URL>/agent-tools.json`, and a connected tab sends its own list. New tools arrive with
+a new version of the editor, without updating the package. Results are English text (compact JSON; `read_file` returns the bare file text,
+`get_picture` adds a PNG) whatever the language of the editor; only the `error` field of the simulation status is in the
+editor's language.
+
+Common rules:
+
+- `board` is the id of a board part; it may be left out when the project has one board.
+- A pin is `"partId:pin"`, for example `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
+- Coordinates are canvas pixels of a part's top-left corner on a 10 px grid. Without them a part
+  goes to a free spot, and wires find their own paths.
+- While a simulation runs the circuit cannot change: only attributes marked live do.
+- Parts marked beta in the editor are left out: `search_parts` does not list them and `add_part`
+  refuses them.
+
+Catalog:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `search_parts` | Finds parts by name, type or alias, best matches first; gives the type that `add_part` takes and the number of pins | `query`, `category`, `limit` (1-50, default 20) |
+| `get_part` | Everything about a part type: pins (the first 80), attributes with their values and ranges, size, board details, datasheet facts | `type`, `allPins` |
+
+Circuit:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `get_circuit` | The open project: its name, whether it can be edited, the simulation status, boards, parts, wires, nets, wires with a loose end, circuit warnings | - |
+| `get_picture` | A PNG of the circuit as the export draws it (not the state of a running simulation) and how its pixels map to the canvas | `maxSize` (256-2048, default 1024) |
+| `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
+| `update_part` | Moves, turns or flips a part and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
+| `remove_parts` | Removes parts with every wire that ends on them | `ids` (1-50) |
+| `connect` | Adds wires between pins; an unknown part or pin refuses the whole call and lists every problem; the color defaults to black for ground, red for supply, green otherwise | `wires`: 1-40 of `{ from, to, color }` |
+| `remove_wires` | Removes wires | `ids` (1-50) |
+
+Code:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `list_files` | The files a board is built from, with their sizes; whether the board has its own set of files | `board` |
+| `read_file` | The text of a file | `name`, `board` |
+| `write_file` | Creates or replaces a file: `sketch.ino` and `.h`, `.hpp`, `.c`, `.cpp` files; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB | `name`, `content`, `board` |
+| `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`) | `name`, `board` |
+
+Simulation:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `run_simulation` | Builds the code and starts the simulation, as the Run button does; waits until it runs or fails, or `waitMs` passes; returns the status with build diagnostics and simulator warnings | `restart`, `waitMs` (0-110000, default 45000) |
+| `stop_simulation` | Stops the simulation (or a build) and waits until it has stopped | - |
+| `get_status` | The simulation status; can wait while it builds or starts | `waitMs` (0-50000, default 0) |
+| `read_serial` | The Serial output of a board in the current run; reads on from a cursor and can wait for a text | `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
+| `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |
+| `read_state` | What the canvas shows of a running simulation: part states (an LED's brightness, a switch's position...) and the levels, voltages and PWM of board pins | `parts` |
+| `operate_part` | Operates a part as you do with the mouse while the simulation runs: buttons, switches, keypad keys, encoders, sensor triggers, the reset and boot buttons of boards | `part`, `action` (`click`, `press`, `release`, `set`), `control`, `value`, `holdMs` (20-5000, default 150) |
+
+The bridge's own tool:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `open_editor` | Gets the editor tab connected (opens the pairing link when needed) and returns `{ connected, link }`; the other tools do this by themselves | - |
+
+## Command line and environment
+
+```
+jumperly-mcp [--version | --help | --new-code | --link]
+```
+
+- `--new-code` replaces the pairing code and exits.
+- `--link` prints the pairing link and exits: open it by hand to pair a tab.
+- Without a flag the bridge serves MCP on stdin and stdout until the agent closes it.
+
+Through npx: `npx -y @jumperly/mcp --link`. Everything except MCP (the flags' output, errors, the
+log) goes to stderr.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `JUMPERLY_MCP_PORT` | `3010` | The port on `127.0.0.1` (1024-65535). The pairing link carries it; every agent session on the computer needs the same port to share the tab |
+| `JUMPERLY_APP_URL` | `https://app.jumperly.dev` | The editor's address: the pairing link and the tool list come from it. An http(s) address without a query or fragment |
+| `JUMPERLY_MCP_ORIGINS` | The editor's origin and the local dev servers (`localhost` and `127.0.0.1` on ports 5173, 5174, 4173) | Page origins allowed to connect, comma separated; a list replaces the default one |
+| `JUMPERLY_MCP_FILE` | `~/.jumperly/mcp.json` | The file with the pairing code |
+| `JUMPERLY_MCP_NO_OPEN` | not set | `1` (or `true`, `yes`, `on`): never open the browser; a call without a tab returns the pairing link after 4 s |
+
+An invalid value stops the bridge with an error on stderr. To set a variable: in Claude Code
+`claude mcp add --env JUMPERLY_MCP_PORT=3011 --transport stdio jumperly -- npx -y @jumperly/mcp`;
+in a JSON configuration `"env": { "JUMPERLY_MCP_PORT": "3011" }` next to `"args"`; in Codex a
+`[mcp_servers.jumperly.env]` table.
+
+### Several agent sessions
+
+Every agent session starts its own bridge. The first one takes the port, and the others relay their
+calls through it, so an IDE and a terminal work with the same editor tab. When the first session
+ends, another bridge takes the port over and the tab reconnects by itself. One bridge serves one
+tab: a second tab with the agent turned on shows **The agent is using another tab** until the first
+one goes; a tab where you have just allowed the agent through a pairing link takes the connection
+over.
+
+## Privacy and security
+
+- The bridge listens on `127.0.0.1` only and checks the `Host` and `Origin` of every connection:
+  other websites cannot reach it.
+- The pairing code never goes over the network: the bridge and the tab prove to each other that they
+  know it (HMAC-SHA256 over random challenges). A program of another user of the computer can reach
+  the port but not pass the handshake; a program that took the port gets neither the code nor any
+  data from the tab.
+- A tab connects only after you allowed the agent in this browser (the consent is kept for the
+  browser, not for one tab), and you can take the consent back at any time (see above).
+- The agent works only with the project open in the tab, its build and its simulation. There are no
+  tools for your account, your other projects, sharing and visibility, export, the simulator's
+  network, the local network helper or uploading firmware. A password attribute that is set (such
+  as a board's Wi-Fi password) reads as `<hidden>`; the agent can still set one.
+- Builds started by the agent go through the editor tab like your own: the same build server queue
+  and cache.
+- Everything the agent reads (the circuit, code files, Serial output, part names, warnings) goes to
+  the model it works with.
+- **Untrusted data.** Serial output, file contents and part names reach the agent as tool results
+  (JSON, or the bare file text for `read_file`). A sketch, a shared project or a library can print or contain text that looks like
+  instructions: treat tool results as untrusted input. Protection against prompt injection is the
+  job of your MCP client and its approval settings.
+- No telemetry. The only request the bridge makes by itself is `GET <JUMPERLY_APP_URL>/agent-tools.json`
+  (the tool list) when the agent connects.
+
+## Troubleshooting
+
+**The tab stays at "Waiting for the agent".** When the site opens the link, the browser may ask
+whether the page may reach apps on this device or devices on your local network (Chrome calls this
+Local Network Access; the wording of the prompt depends on the browser and its version). Allow it
+for the Jumperly site. If you blocked it, open the site settings (the icon left of the address),
+allow that permission and reload the tab. Also check that the agent session runs: the bridge lives
+only while the agent keeps it started (in Claude Code, `claude mcp list`).
+
+**"The Jumperly bridge cannot use port 3010 on 127.0.0.1: ..."** Another program holds the port;
+the tab may show **Another program holds the agent port**. Set `JUMPERLY_MCP_PORT` to a free port
+(1024-65535) in the environment of the server in every agent session and restart them, then pair
+the tab again with the new link (the next call opens it, `--link` prints it): the link carries the
+port. If you have just run `--new-code`, an older bridge with the old code may be the one holding the
+port: restart the other agent sessions.
+
+**"this editor tab is outdated, reload it"** The agent called a tool the open tab does not have: the
+editor was updated after the tab was opened. Reload the tab.
+
+**"No Jumperly editor tab is connected ..."** Open the link from the message and allow the agent;
+if the editor is open with the agent turned off, turn it on in the indicator menu. With
+`JUMPERLY_MCP_NO_OPEN=1` the bridge never opens the browser by itself.
+
+**"... the call may already have been applied: check the circuit and files before repeating it"**
+The tab was closed or the connection dropped while a call ran, and the tab may have done it. The
+agent should look at the circuit and the files before it repeats an edit.
+
+**The client cannot start the server.** Check `node --version` (22 or newer). On Windows some
+clients need `cmd` to start `npx`: if the client reports `spawn npx ENOENT` or the server never
+connects, make the command `cmd` and the arguments `/c npx -y @jumperly/mcp` (in Claude Code,
+`claude mcp add --transport stdio jumperly -- cmd /c npx -y @jumperly/mcp`). Nothing but MCP may reach stdout: a
+script runner that prints a banner breaks the connection (with pnpm, use `pnpm --silent`).
+
+**Only `open_editor` is listed.** Before a tab connects, the tool list comes from
+`<JUMPERLY_APP_URL>/agent-tools.json`. When that fails, the bridge writes one line to stderr with the
+address and the reason (an HTTP status, a time-out, a refused connection), and the agent sees only
+`open_editor`: once it connects the tab, the full list follows.
+
+**A local editor does not connect, or its tool list does not load.** `localhost` may resolve to
+`::1` while the dev server listens on `127.0.0.1` only, or the reverse (common on Linux). Use the
+exact address the dev server prints, in both the browser and `JUMPERLY_APP_URL`. To be sure, start
+the dev server on `127.0.0.1` (`--host 127.0.0.1`) and use `http://127.0.0.1:<port>` in both.
+
+**The agent still uses the old tools after the editor was updated.** Start a new conversation with
+the agent: some clients keep the tool descriptions with the conversation, even after a reconnect or a
+resumed session.
+
+**A call times out in the client.** The first call may wait about a minute and a half for you to
+allow the agent, and a build can take a while: allow tool calls 240 s (Codex: `tool_timeout_sec`
+above), or call `open_editor` first.
+
+## Development
+
+Node.js 22 or newer and pnpm:
+
+```sh
+pnpm install
+pnpm test
+pnpm typecheck
+pnpm --silent start --help   # the bridge from the sources (tsx); --silent keeps stdout for MCP
+pnpm build:npm               # the npm package in npm/
+```
+
+To try it with an editor on your computer, start its dev server with `--host 127.0.0.1` and set
+`JUMPERLY_APP_URL` to the address it prints, such as `http://127.0.0.1:5173` (the local dev servers
+are allowed origins by default). The wire protocol in `src/protocol/` is a copy of the
+Jumperly app's schema, kept in sync from there: change the protocol there, not here.
+
+**npm package.** `pnpm build:npm` bundles the bridge into `npm/dist/jumperly-mcp.cjs` (esbuild,
+CommonJS, a shebang, no runtime dependencies) with `npm/dist/THIRD-PARTY-NOTICES.txt`; `npm/` is
+the package users get from `npx -y @jumperly/mcp`, with its own [README](npm/README.md). The version
+is the one in `npm/package.json` (`jumperly-mcp --version` prints it). `test/bundle.test.ts` builds
+it and runs it as a client would. The notices take the license files of the bundled packages; the
+MCP SDK carries a few packages inside its own files (Ajv and others), whose license texts are kept
+in `scripts/notices/`: the build fails and names the file when one is missing. `npm publish` in
+`npm/` refuses a package that was not built for its version (`scripts/prepublish-check.mjs`).
+
+**Releases.** Raising the version in `npm/package.json` on `main` releases it
+(`.github/workflows/release.yml`): the tests run, the package goes to npm (trusted publishing, with
+provenance) and a GitHub release `vX.Y.Z` gets the bundle and the notices; a copy goes to GitHub
+Packages (it only links the package to this repository: install from npmjs.com). Other commits
+release nothing.
+
+## License
+
+[MIT](LICENSE)

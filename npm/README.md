@@ -1,0 +1,75 @@
+# @jumperly/mcp
+
+The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
+in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another
+MCP client) work in the Jumperly editor open in your browser: find parts, place and wire them, write
+the sketch, build and run the simulation, read the Serial output, press buttons. The tools run in
+the editor tab, so you watch the circuit appear on the canvas and can step in at any time; every
+change the agent makes to the circuit is a step you can undo.
+
+No account, no API key, no settings: Node.js 22 or newer and a browser.
+
+## Usage
+
+Add the server to your agent once; the agent starts it by itself. Claude Code:
+
+```sh
+claude mcp add --transport stdio jumperly -- npx -y @jumperly/mcp
+```
+
+A client with a JSON configuration (Cursor and most others):
+
+```json
+{
+  "mcpServers": {
+    "jumperly": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@jumperly/mcp"]
+    }
+  }
+}
+```
+
+The file, its place and the fields each client wants (Claude Desktop takes the entry without
+`type`, VS Code with Copilot adds `"tools": ["*"]`, Codex has a TOML table), the tool time limit to
+raise and the Windows notes are in the [setup guide](https://github.com/jumperly/mcp#install).
+
+## Pairing
+
+On the first call the bridge opens the pairing link in your browser; the editor asks **Connect an AI
+agent?** and you choose **Allow**. The pairing code (26 random characters) is kept in
+`~/.jumperly/mcp.json`, readable only by you, and never goes over the network: the bridge and the
+tab prove to each other that they know it. From then on the tab connects by itself whenever the
+editor is open and the agent's bridge runs.
+
+```sh
+npx -y @jumperly/mcp --link       # print the pairing link
+npx -y @jumperly/mcp --new-code   # a new pairing code (paired tabs have to pair again)
+npx -y @jumperly/mcp --help
+npx -y @jumperly/mcp --version
+```
+
+Everything except MCP (these commands' output, errors, the log) goes to stderr.
+
+## Security
+
+- The bridge listens on `127.0.0.1` only (port 3010 by default) and checks the `Host` and `Origin` of every
+  connection: other websites cannot reach it.
+- A tab connects only after you allowed the agent in this browser, and you can turn the agent off
+  or forget it in the editor's agent menu at any time.
+- The agent works only with the project open in the tab, its build and its simulation: no tools for
+  your account, your other projects, sharing or export.
+- No telemetry. The only request the bridge makes by itself is
+  `GET https://app.jumperly.dev/agent-tools.json` (the tool list) when the agent connects.
+
+## More
+
+The tools, the settings (`JUMPERLY_MCP_PORT`, `JUMPERLY_APP_URL` and others), several agent
+sessions at once, undo and Restore, and troubleshooting:
+[github.com/jumperly/mcp](https://github.com/jumperly/mcp).
+
+## Source and license
+
+MIT license; the licenses of the bundled third-party packages are in
+`dist/THIRD-PARTY-NOTICES.txt`.
