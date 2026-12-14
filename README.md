@@ -271,10 +271,27 @@ over.
 
 - The bridge listens on `127.0.0.1` only and checks the `Host` and `Origin` of every connection:
   other websites cannot reach it.
-- The pairing code never goes over the network: the bridge and the tab prove to each other that they
-  know it (HMAC-SHA256 over random challenges). A program of another user of the computer can reach
-  the port but not pass the handshake; a program that took the port gets neither the code nor any
-  data from the tab.
+- The pairing code is never sent to the Jumperly server, nor between the bridge and the tab: they
+  prove to each other that they know it (HMAC-SHA256 over random challenges). A program of another
+  user of the computer can reach the port but not pass the handshake; a program that took the port
+  gets neither the code nor any data from the tab.
+- The pairing link holds the code, and on Linux and macOS other users of a computer can read the
+  command line of a running program (`ps`). So the bridge does not put the link on a command line
+  there: it writes a page only you can read (`jumperly-open-<random>.html` in your home directory,
+  mode 0600), has the browser open that page, and removes it after 2 minutes or when the bridge
+  ends, whichever comes first (a page left by a bridge that was killed is removed at the next
+  start). The page is in the home directory, not in `~/.jumperly`, because a browser installed as
+  a snap cannot read hidden directories. On Windows an account without administrator rights cannot
+  read the command line of another account's program, and the link goes to the browser as it is.
+- **Versions before 0.1.2** gave the link to the browser on the command line on every system. If
+  you ran one on a Linux or macOS computer that other people have accounts on, replace the code.
+  A bridge that runs keeps the code it started with, so: close every agent session, run
+  `npx -y @jumperly/mcp@latest --new-code`, then start the sessions again.
+  `npx -y @jumperly/mcp --version` should print 0.1.2 or later; if your client's configuration
+  names an older version, change it there.
+- The agent sees the pairing link too: `open_editor` and the "no tab is connected" error return it,
+  so that the agent can show it to you. The code is of use only on your computer, where the bridge
+  listens.
 - A tab connects only after you allowed the agent in this browser (the consent is kept for the
   browser, not for one tab), and you can take the consent back at any time (see above).
 - The agent works only with the project open in the tab, its build and its simulation. There are no
@@ -314,6 +331,15 @@ editor was updated after the tab was opened. Reload the tab.
 **"No Jumperly editor tab is connected ..."** Open the link from the message and allow the agent;
 if the editor is open with the agent turned off, turn it on in the indicator menu. With
 `JUMPERLY_MCP_NO_OPEN=1` the bridge never opens the browser by itself.
+
+**The browser shows "File not found" or "Access denied" for `jumperly-open-....html`, another
+program opens that file, or nothing opens.** On Linux and macOS the bridge opens the pairing link
+through a short-lived page in your home directory (see Privacy and security). It cannot be followed
+by a browser that may not read the home directory, by a browser that took more than 2 minutes to
+start (the page is removed by then), on a system where `.html` files belong to another program, or
+when the agent runs on another machine than the browser (SSH, a dev container, Codespaces: the page
+is on that machine). Open the link by hand: `npx -y @jumperly/mcp --link` prints it, and the
+agent's message carries it.
 
 **"... the call may already have been applied: check the circuit and files before repeating it"**
 The tab was closed or the connection dropped while a call ran, and the tab may have done it. The

@@ -7,7 +7,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { type BridgeConfig, readConfig } from './config';
 import { createEditorLink } from './link';
 import { createMcpServer } from './mcp';
-import { openInBrowser } from './open';
+import { openInBrowser, sweepPages } from './open';
 import { createBrowserOpener, createTabOpener } from './opener';
 import { loadOrCreateCode } from './pairing';
 import { formatAgentLink } from './protocol/agent-protocol';
@@ -119,9 +119,15 @@ async function serve(
   const log = (line: string) => {
     io.stderr.write(`jumperly-mcp: ${line}\n`);
   };
+  // A bridge that was killed (a signal) leaves its launch page behind: see `openInBrowser`.
+  if (process.platform !== 'win32') sweepPages(homedir());
   const onOpenRequest = config.noOpen
     ? () => {}
-    : createBrowserOpener({ url: link, open: (url) => openInBrowser(url, log), now: Date.now });
+    : createBrowserOpener({
+        url: link,
+        open: (url) => openInBrowser(url, { dir: homedir(), log }),
+        now: Date.now,
+      });
 
   const editor = await createEditorLink({
     port: config.port,

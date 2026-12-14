@@ -56,6 +56,11 @@ Everything except MCP (these commands' output, errors, the log) goes to stderr.
 
 - The bridge listens on `127.0.0.1` only (port 3010 by default) and checks the `Host` and `Origin` of every
   connection: other websites cannot reach it.
+- On Linux and macOS the pairing link is not put on a command line, which other users of the
+  computer could read: the browser opens a page only you can read (`jumperly-open-<random>.html` in
+  your home directory), removed after 2 minutes. Versions before 0.1.2 did put it there: after one
+  of them on a shared computer, close every agent session, run
+  `npx -y @jumperly/mcp@latest --new-code` and start the sessions again.
 - A tab connects only after you allowed the agent in this browser, and you can turn the agent off
   or forget it in the editor's agent menu at any time.
 - The agent works only with the project open in the tab, its build and its simulation: no tools for

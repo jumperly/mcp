@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserCommand } from '../src/open';
 import {
   CONSENT_WAIT_MS,
   REOPEN_MS,
@@ -166,18 +165,5 @@ describe('createBrowserOpener', () => {
     now = 10;
     request();
     expect(open).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('openInBrowser', () => {
-  it('starts the system opener with the link as one argument, no shell', () => {
-    const url = 'https://app.jumperly.dev/#agent=ABC&calc';
-    expect(browserCommand('win32', url)).toEqual({
-      command: 'rundll32',
-      args: ['url.dll,FileProtocolHandler', url],
-    });
-    expect(browserCommand('darwin', url)).toEqual({ command: 'open', args: [url] });
-    expect(browserCommand('linux', url)).toEqual({ command: 'xdg-open', args: [url] });
-    expect(browserCommand('freebsd', url)).toEqual({ command: 'xdg-open', args: [url] });
   });
 });

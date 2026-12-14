@@ -1,5 +1,15 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { type Server, createServer } from 'node:http';
 import { builtinModules } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -8,7 +18,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { formatAgentLink } from '../src/protocol/agent-protocol';
 import { TEST_CODE, TEST_TOOLS, freePort } from './helpers';
 
@@ -120,6 +130,67 @@ describe('the npm bundle', () => {
       await client.close();
     }
   });
+
+  // Linux and macOS: other users of the machine can read the command line of a process there.
+  it.skipIf(process.platform === 'win32')(
+    'opens the pairing link through a page only its user reads, never on a command line',
+    async () => {
+      const home = mkdtempSync(join(dir, 'home-'));
+      const bin = mkdtempSync(join(dir, 'bin-'));
+      const seen = join(dir, 'opener-arguments.txt');
+      // The system opener of the test: writes down the arguments it was started with.
+      const opener = [
+        '#!/bin/sh',
+        `printf '%s\\n' "$@" > '${seen}.part'`,
+        `mv '${seen}.part' '${seen}'`,
+        '',
+      ].join('\n');
+      for (const name of ['xdg-open', 'open'])
+        writeFileSync(join(bin, name), opener, { mode: 0o755 });
+      writeFileSync(codeFile, JSON.stringify({ code: TEST_CODE }));
+      // A page a bridge left when it was killed: the next start removes it.
+      const left = join(home, 'jumperly-open-0123456789abcdef.html');
+      writeFileSync(left, 'left');
+      const longAgo = new Date(Date.now() - 3_600_000);
+      utimesSync(left, longAgo, longAgo);
+      const port = await freePort();
+      const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: [bundle],
+        env: env({
+          JUMPERLY_MCP_PORT: String(port),
+          JUMPERLY_MCP_NO_OPEN: '0',
+          HOME: home,
+          PATH: `${bin}:${process.env.PATH ?? ''}`,
+        }),
+        stderr: 'pipe',
+      });
+      const client = new Client({ name: 'bundle-test', version: '1.0.0' });
+      await client.connect(transport);
+      try {
+        expect(existsSync(left)).toBe(false);
+        // No tab answers: the bridge waits 4 s for one, then opens the link and waits on.
+        client.callTool({ name: 'open_editor', arguments: {} }).catch(() => {});
+        await vi.waitFor(() => expect(existsSync(seen)).toBe(true), {
+          timeout: 20_000,
+          interval: 100,
+        });
+        const args = readFileSync(seen, 'utf8').trimEnd().split('\n');
+        expect(args).toHaveLength(1);
+        const page = args[0] ?? '';
+        expect(page).not.toContain(TEST_CODE);
+        expect(page.startsWith(`${home}/jumperly-open-`)).toBe(true);
+        expect(page.slice(home.length + 1)).toMatch(/^jumperly-open-[0-9a-f]{16}\.html$/);
+        expect(statSync(page).mode & 0o777).toBe(0o600);
+        expect(readFileSync(page, 'utf8')).toContain(
+          `location.replace(${JSON.stringify(formatAgentLink(appUrl, TEST_CODE, port))})`,
+        );
+      } finally {
+        await client.close();
+      }
+    },
+    40_000,
+  );
 
   it('carries the license and the notices of the bundled packages', () => {
     expect(readFileSync(join(pkgDir, 'LICENSE'), 'utf8')).toBe(
