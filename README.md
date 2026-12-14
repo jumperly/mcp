@@ -209,9 +209,9 @@ Code:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`) | `board` |
+| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB) | `board` |
 | `read_file` | The text of a file | `name`, `board` |
-| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, by a path with up to 8 folders; the build compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly | `name`, `content`, `board` |
+| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, by a path with up to 8 folders; the build compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB) | `name`, `content`, `board` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file | `name`, `board` |
 
 Simulation:
