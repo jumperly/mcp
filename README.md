@@ -218,9 +218,9 @@ Simulation:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `run_simulation` | Builds the code and starts the simulation, as the Run button does; waits until it runs or fails, or `waitMs` passes; returns the status with build diagnostics and simulator warnings | `restart`, `waitMs` (0-110000, default 45000) |
+| `run_simulation` | Builds the code and starts the simulation, as the Run button does; waits until it runs or fails, or `waitMs` passes; returns the status with build diagnostics and simulator warnings; a run that first asks the person in the tab about the saved flash memory of a board (an ESP32 board keeps its flash between runs) answers at once with status `starting` and `waitingFor`: only the person can answer, the run starts or ends after that | `restart`, `waitMs` (0-110000, default 45000) |
 | `stop_simulation` | Stops the simulation (or a build) and waits until it has stopped | - |
-| `get_status` | The simulation status; can wait while it builds or starts | `waitMs` (0-50000, default 0) |
+| `get_status` | The simulation status; can wait while it builds or starts, but not while a starting run waits for the person's answer about the saved flash memory of a board (`waitingFor`) | `waitMs` (0-50000, default 0) |
 | `read_serial` | The Serial output of a board in the current run; reads on from a cursor and can wait for a text | `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
 | `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |
 | `read_state` | What the canvas shows of a running simulation: part states (an LED's brightness, a switch's position...) and the levels, voltages and PWM of board pins | `parts` |
