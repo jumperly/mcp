@@ -1,9 +1,24 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NO_TOOLS_INSTRUCTIONS, OPEN_EDITOR_TOOL, createMcpServer } from '../src/mcp';
+import { INTERRUPTED, TAB_CLOSED } from '../src/hub';
+import {
+  NO_TOOLS_INSTRUCTIONS,
+  OPEN_EDITOR_TOOL,
+  TAB_LEFT_MID_FILE,
+  createMcpServer,
+} from '../src/mcp';
 import type { TabOpener } from '../src/opener';
-import type { AgentToolsFile } from '../src/protocol/agent-protocol';
+import {
+  AGENT_FILE_ARG,
+  AGENT_FILE_PIECE_MAX,
+  AGENT_LOCAL_FILE_META,
+  type AgentFilePiece,
+  type AgentToolsFile,
+} from '../src/protocol/agent-protocol';
 import { FakeLink } from './fake-link';
 import { TEST_TOOLS, sleep } from './helpers';
 
@@ -30,6 +45,34 @@ const TAB_TOOLS: AgentToolsFile = {
   ],
 };
 
+/** The list of a tab whose `load_firmware` takes a file the bridge reads. */
+const FILE_TOOLS: AgentToolsFile = {
+  rev: 3,
+  instructions: 'The tab instructions.',
+  tools: [
+    ...TEST_TOOLS.tools,
+    {
+      name: 'load_firmware',
+      title: 'Load a firmware file',
+      description: 'Loads a file into a board.',
+      inputSchema: {
+        type: 'object',
+        properties: { path: { type: 'string' }, board: { type: 'string' } },
+        required: ['path'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      _meta: {
+        [AGENT_LOCAL_FILE_META]: {
+          param: 'path',
+          extensions: ['.bin', '.hex'],
+          maxBytes: 8 * 1024 * 1024,
+        },
+      },
+    } as AgentToolsFile['tools'][number],
+  ],
+};
+
 const cleanups: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
@@ -50,6 +93,7 @@ interface Setup {
   file?: AgentToolsFile | null;
   opener?: TabOpener['ensureTab'];
   client?: ConstructorParameters<typeof Client>[1];
+  home?: string;
 }
 
 /** The bridge server over a linked in-memory pair, an SDK client on the other end. */
@@ -63,6 +107,7 @@ async function start(opts: Setup = {}) {
     link,
     opener: { ensureTab },
     fetchTools,
+    home: opts.home ?? tmpdir(),
     version: '1.2.3',
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -141,6 +186,7 @@ describe('tools/list', () => {
       link,
       opener: { ensureTab: vi.fn() },
       fetchTools: () => Promise.reject(new Error('offline')),
+      home: tmpdir(),
       version: '1.2.3',
       log,
     });
@@ -425,6 +471,306 @@ describe('tools/call', () => {
     abort.abort();
     await expect(result).rejects.toThrow();
     await until(() => waitSignal?.aborted === true);
+  });
+});
+
+describe('a tool that takes a local file', () => {
+  /** A directory of its own with `name` of `bytes` in it: the path of the file. */
+  function fileOf(name: string, bytes: Uint8Array | string): string {
+    const dir = mkdtempSync(join(tmpdir(), 'jumperly-mcp-call-'));
+    cleanups.push(async () => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, name);
+    writeFileSync(path, bytes);
+    return path;
+  }
+
+  /** A link with a tab that declares `load_firmware`. */
+  function tabLink(): FakeLink {
+    const link = new FakeLink();
+    link.connectTab(FILE_TOOLS);
+    return link;
+  }
+
+  const pieceOf = (args: unknown): AgentFilePiece =>
+    (args as Record<string, AgentFilePiece>)[AGENT_FILE_ARG] as AgentFilePiece;
+
+  /** Answers as the tab does: what it has of the file so far, the tool's result on the last piece. */
+  const tabAnswer = (link: FakeLink) => {
+    link.answer = async (call) => {
+      const piece = pieceOf(call.args);
+      const received = piece.offset + Buffer.from(piece.data, 'base64').length;
+      return {
+        ok: true,
+        content: [
+          {
+            type: 'text',
+            text: received < piece.size ? JSON.stringify({ received, size: piece.size }) : 'loaded',
+          },
+        ],
+      };
+    };
+  };
+
+  it('reads the file and sends it with the call, the other arguments as they came', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const path = fileOf('blink.hex', ':00000001FF');
+    const { client, ensureTab } = await start({ link });
+    const result = await client.callTool({
+      name: 'load_firmware',
+      arguments: { path, board: 'mcu1' },
+    });
+    expect(result).toMatchObject({ content: text('loaded') });
+    expect(result.isError).toBeFalsy();
+    expect(link.calls).toHaveLength(1);
+    expect(link.calls[0]?.tool).toBe('load_firmware');
+    const { [AGENT_FILE_ARG]: piece, ...rest } = link.calls[0]?.args as Record<string, unknown>;
+    expect(rest).toEqual({ path, board: 'mcu1' });
+    expect(piece).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{32}$/),
+      size: 11,
+      offset: 0,
+      data: Buffer.from(':00000001FF').toString('base64'),
+    });
+    expect(ensureTab).not.toHaveBeenCalled();
+  });
+
+  it('a file larger than one piece goes as calls in order, the result is that of the last', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const bytes = Buffer.alloc(AGENT_FILE_PIECE_MAX + 100, 3);
+    bytes[AGENT_FILE_PIECE_MAX] = 9;
+    const path = fileOf('app.bin', bytes);
+    const { client } = await start({ link });
+    const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(result.content).toEqual(text('loaded'));
+    const pieces = link.calls.map((c) => pieceOf(c.args));
+    expect(pieces.map((p) => [p.offset, p.size])).toEqual([
+      [0, bytes.length],
+      [AGENT_FILE_PIECE_MAX, bytes.length],
+    ]);
+    expect(pieces[0]?.id).toBe(pieces[1]?.id);
+    expect(Buffer.concat(pieces.map((p) => Buffer.from(p.data, 'base64'))).equals(bytes)).toBe(
+      true,
+    );
+  });
+
+  it('a file it does not read: isError with the reason, no call and no tab', async () => {
+    const { client, ensureTab, link } = await start({ file: FILE_TOOLS });
+    const secret = fileOf('id_rsa', 'secret');
+    const refused = await client.callTool({ name: 'load_firmware', arguments: { path: secret } });
+    expect(refused).toMatchObject({
+      isError: true,
+      content: text('path: the file must be a .bin or .hex file, "id_rsa" is not'),
+    });
+    const relative = await client.callTool({
+      name: 'load_firmware',
+      arguments: { path: 'build/app.bin' },
+    });
+    expect(relative.isError).toBe(true);
+    expect(JSON.stringify(relative.content)).toContain('is not an absolute path');
+    const none = await client.callTool({ name: 'load_firmware', arguments: {} });
+    expect(none).toMatchObject({
+      isError: true,
+      content: text('path: give the absolute path of the file'),
+    });
+    expect(link.calls).toEqual([]);
+    expect(ensureTab).not.toHaveBeenCalled();
+  });
+
+  it('takes a path under ~ from the home directory it was given', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const path = fileOf('fw.bin', 'abc');
+    const { client } = await start({ link, home: join(path, '..') });
+    const result = await client.callTool({
+      name: 'load_firmware',
+      arguments: { path: '~/fw.bin' },
+    });
+    expect(result.content).toEqual(text('loaded'));
+    expect(pieceOf(link.calls[0]?.args).data).toBe('YWJj');
+  });
+
+  it('no tab: the file tool of the tools file, ensureTab, then the first piece once more', async () => {
+    const link = new FakeLink();
+    tabAnswer(link);
+    const path = fileOf('app.bin', 'abc');
+    const { client, ensureTab } = await start({
+      link,
+      file: FILE_TOOLS,
+      opener: async () => {
+        link.connected = true;
+        return { connected: true, link: LINK };
+      },
+    });
+    const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(ensureTab).toHaveBeenCalledTimes(1);
+    expect(result.content).toEqual(text('loaded'));
+    expect(link.calls).toHaveLength(2);
+    expect(pieceOf(link.calls[1]?.args)).toEqual(pieceOf(link.calls[0]?.args));
+  });
+
+  it('no tab and none after ensureTab: isError with the link', async () => {
+    const path = fileOf('app.bin', 'abc');
+    const { client, ensureTab, link } = await start({ file: FILE_TOOLS });
+    const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(ensureTab).toHaveBeenCalledTimes(1);
+    expect(link.calls).toHaveLength(1);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(LINK);
+  });
+
+  it('a tab that leaves in the middle of a file: isError, no other tab is waited for', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const answer = link.answer;
+    link.answer = async (call) => {
+      const outcome = await answer(call);
+      link.connected = false;
+      return outcome;
+    };
+    const path = fileOf('app.bin', Buffer.alloc(AGENT_FILE_PIECE_MAX + 1, 1));
+    const { client, ensureTab } = await start({ link });
+    const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(result).toMatchObject({
+      isError: true,
+      content: text(
+        'the editor tab went away while the file was being sent; nothing was loaded, call the tool again',
+      ),
+    });
+    expect(link.calls).toHaveLength(2);
+    expect(ensureTab).not.toHaveBeenCalled();
+  });
+
+  it('an error the tab gives for a piece ends the call with it', async () => {
+    const link = tabLink();
+    link.answer = async () => ({ ok: false, error: 'simulation is running' });
+    const path = fileOf('app.bin', Buffer.alloc(AGENT_FILE_PIECE_MAX + 1, 1));
+    const { client } = await start({ link });
+    const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(result).toMatchObject({ isError: true, content: text('simulation is running') });
+    expect(link.calls).toHaveLength(1);
+  });
+
+  it('a call the client cancels between pieces sends no further piece', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const answer = link.answer;
+    const path = fileOf('app.bin', Buffer.alloc(2 * AGENT_FILE_PIECE_MAX + 1, 1));
+    const controller = new AbortController();
+    let answered = false;
+    // The tab takes the first piece; the cancellation reaches the bridge before its answer does.
+    link.answer = async (call) => {
+      controller.abort();
+      await until(() => call.signal.aborted);
+      const outcome = await answer(call);
+      answered = true;
+      return outcome;
+    };
+    const { client } = await start({ link });
+    await expect(
+      client.callTool(
+        { name: 'load_firmware', arguments: { path } },
+        { signal: controller.signal },
+      ),
+    ).rejects.toThrow();
+    await until(() => answered);
+    // The next piece would go within the same turn of the event loop as the answer.
+    await sleep(20);
+    expect(link.calls).toHaveLength(1);
+  });
+
+  it('a link lost under a piece that is not the last says nothing was loaded', async () => {
+    for (const lost of [TAB_CLOSED, INTERRUPTED]) {
+      const link = tabLink();
+      link.answer = async () => ({ ok: false, error: lost });
+      const { client } = await start({ link });
+      const long = fileOf('app.bin', Buffer.alloc(AGENT_FILE_PIECE_MAX + 1, 1));
+      expect(
+        await client.callTool({ name: 'load_firmware', arguments: { path: long } }),
+      ).toMatchObject({ isError: true, content: text(TAB_LEFT_MID_FILE) });
+      // Under the last piece the tool may have run: the text of the link stays.
+      const short = fileOf('small.bin', 'abc');
+      expect(
+        await client.callTool({ name: 'load_firmware', arguments: { path: short } }),
+      ).toMatchObject({ isError: true, content: text(lost) });
+    }
+  });
+
+  it('a tab that brings the file tool only when it connects still gets the file', async () => {
+    // The tools file is missing or older than the tool: the first try goes without the file.
+    for (const file of [null, TEST_TOOLS]) {
+      const link = new FakeLink();
+      tabAnswer(link);
+      const path = fileOf('app.bin', 'abc');
+      const { client, ensureTab } = await start({
+        link,
+        file,
+        opener: async () => {
+          link.connectTab(FILE_TOOLS);
+          return { connected: true, link: LINK };
+        },
+      });
+      const result = await client.callTool({ name: 'load_firmware', arguments: { path } });
+      expect(ensureTab).toHaveBeenCalledTimes(1);
+      expect(result.content).toEqual(text('loaded'));
+      expect(link.calls.map((c) => Object.keys(c.args as object))).toEqual([
+        ['path'],
+        ['path', AGENT_FILE_ARG],
+      ]);
+    }
+  });
+
+  it('a $file the agent sends itself never reaches the tab', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const forged = { id: 'f'.repeat(32), size: 3, offset: 0, data: 'eHl6' };
+    const { client } = await start({ link });
+    await client.callTool({
+      name: 'get_status',
+      arguments: { waitMs: 1, [AGENT_FILE_ARG]: forged },
+    });
+    expect(link.calls[0]?.args).toEqual({ waitMs: 1 });
+    const path = fileOf('app.bin', 'abc');
+    await client.callTool({
+      name: 'load_firmware',
+      arguments: { path, [AGENT_FILE_ARG]: forged },
+    });
+    expect(pieceOf(link.calls[1]?.args)).toMatchObject({ size: 3, data: 'YWJj' });
+  });
+
+  it('a tool without the declaration gets its arguments as they came, no file is read', async () => {
+    const link = new FakeLink();
+    link.connectTab(TAB_TOOLS);
+    const { client } = await start({ link });
+    const args = { path: join(tmpdir(), 'no-such-file.bin') };
+    await client.callTool({ name: 'load_firmware', arguments: args });
+    expect(link.calls.map((c) => c.args)).toEqual([args]);
+  });
+
+  it('logs the size of a file, neither its path nor its content', async () => {
+    const link = tabLink();
+    tabAnswer(link);
+    const path = fileOf('secret-name.bin', 'secret-content');
+    const log: string[] = [];
+    const server = createMcpServer({
+      link,
+      opener: { ensureTab: async () => ({ connected: true, link: LINK }) },
+      fetchTools: async () => null,
+      home: tmpdir(),
+      version: '1.2.3',
+      log: (line) => log.push(line),
+    });
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverSide);
+    const client = new Client({ name: 'test-agent', version: '1.0.0' }, { logger: {} });
+    await client.connect(clientSide);
+    cleanups.push(async () => {
+      await client.close();
+      await server.close();
+    });
+    await client.callTool({ name: 'load_firmware', arguments: { path } });
+    expect(log).toEqual(['mcp: load_firmware: a file of 14 bytes in 1 call']);
   });
 });
 

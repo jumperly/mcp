@@ -124,6 +124,51 @@ export const AgentToolDefSchema = z
   .passthrough();
 export type AgentToolDef = z.infer<typeof AgentToolDefSchema>;
 
+/**
+ * A tool that takes a file of the computer the bridge runs on says so in its `_meta`, under this
+ * key: `{ param, extensions, maxBytes }`. The agent names the file by its path in the argument
+ * `param`. The bridge reads it (only with an extension the tool lists and the bridge itself allows,
+ * at most `maxBytes` bytes) and sends it with the call, in pieces: see `AGENT_FILE_ARG`. A bridge
+ * older than the key relays the call as it is, and the tab answers that the bridge is too old.
+ */
+export const AGENT_LOCAL_FILE_META = 'dev.jumperly/localFile';
+export const AgentLocalFileSchema = z
+  .object({
+    /** The argument that holds the path. */
+    param: z.string().min(1).max(64),
+    /** The extensions the tool takes, in lower case with the dot (`.bin`). */
+    extensions: z
+      .array(z.string().regex(/^\.[a-z0-9]{1,8}$/, 'an extension such as ".bin"'))
+      .min(1)
+      .max(16),
+    maxBytes: z.number().int().positive(),
+  })
+  .passthrough();
+export type AgentLocalFile = z.infer<typeof AgentLocalFileSchema>;
+
+/**
+ * The argument a bridge adds to a call of such a tool: one piece of the file. A file larger than
+ * `AGENT_FILE_PIECE_MAX` goes as several calls with the same other arguments, in order, the first
+ * piece at offset 0; the tab answers each but the last with `{ received, size }` and runs the tool
+ * on the last one. A field a later bridge adds is kept, as in a tool definition: a tab left open
+ * for days meets bridges newer than itself.
+ */
+export const AGENT_FILE_ARG = '$file';
+/** The most bytes of a file in one piece: its base64 and the rest of the call fit one frame. */
+export const AGENT_FILE_PIECE_MAX = 2 * 1024 * 1024;
+export const AgentFilePieceSchema = z
+  .object({
+    /** The same for every piece of one file: 16 random bytes in hex. */
+    id: z.string().regex(/^[0-9a-f]{32}$/, '32 hex digits'),
+    /** The size of the whole file in bytes. */
+    size: z.number().int().positive(),
+    /** Where this piece starts in the file. */
+    offset: z.number().int().nonnegative(),
+    data: base64,
+  })
+  .passthrough();
+export type AgentFilePiece = z.infer<typeof AgentFilePieceSchema>;
+
 /** `agent-tools.json` of the web app; `rev` grows with every change of the file. */
 export const AgentToolsFileSchema = z
   .object({

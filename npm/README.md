@@ -65,6 +65,10 @@ Everything except MCP (these commands' output, errors, the log) goes to stderr.
   or forget it in the editor's agent menu at any time.
 - The agent works only with the project open in the tab, its build and its simulation: no tools for
   your account, your other projects, sharing or export.
+- The bridge reads a file of your disk in one case only: the agent calls `load_firmware` with the
+  absolute path of a firmware image (`.bin`, `.elf`, `.uf2` or `.hex`, at most 32 MiB; no Windows
+  network paths, written out or behind a link). The file goes to the editor tab on your computer
+  and stays in the storage of your browser; it is not sent to the Jumperly server.
 - No telemetry. The only request the bridge makes by itself is
   `GET https://app.jumperly.dev/agent-tools.json` (the tool list) when the agent connects.
 

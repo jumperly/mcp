@@ -172,7 +172,9 @@ it. Restart the other agent sessions too: a bridge that still runs holds the por
 
 The tool list comes from the editor, not from this package: when the agent connects, the bridge reads
 `<JUMPERLY_APP_URL>/agent-tools.json`, and a connected tab sends its own list. New tools arrive with
-a new version of the editor, without updating the package. Results are English text (compact JSON; `read_file` returns the bare file text,
+a new version of the editor, without updating the package; the one exception is a tool that takes
+a file of your disk (`load_firmware`): the bridge reads the file, so the tool needs version 0.2.0 or
+later of the package. Results are English text (compact JSON; `read_file` returns the bare file text,
 `get_picture` adds a PNG) whatever the language of the editor; only the `error` field of the simulation status is in the
 editor's language.
 
@@ -197,7 +199,7 @@ Circuit:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `get_circuit` | The open project: its name, whether it can be edited, the simulation status, boards, parts, wires, nets, wires with a loose end, circuit warnings | - |
+| `get_circuit` | The open project: its name, whether it can be edited, the simulation status, boards, parts (`firmware` on a board that runs a loaded firmware file), wires, nets, wires with a loose end, circuit warnings | - |
 | `get_picture` | A PNG of the circuit as the export draws it (not the state of a running simulation) and how its pixels map to the canvas | `maxSize` (256-2048, default 1024) |
 | `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
 | `update_part` | Moves, turns or flips a part and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
@@ -213,6 +215,13 @@ Code:
 | `read_file` | The text of a file; with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
 | `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, by a path with up to 8 folders; the build compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
+
+Firmware file:
+
+| Tool | What it does | Key arguments |
+|------|--------------|---------------|
+| `load_firmware` | Loads a ready firmware file from the disk of the computer the bridge runs on into a board, as **Upload firmware** of the board's menu does: `.bin` (the application or the whole flash), `.elf` or `.uf2` for an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 board, `.hex` or `.elf` for an Arduino or ATtiny (AVR) board, `.uf2`, `.elf` or `.bin` for a Raspberry Pi Pico board; at most 32 MiB; from then on `run_simulation` runs this file on the board without building its code, and the code files stay; not while a simulation is under way; needs version 0.2.0 or later of this package | `path` (absolute; a leading `~` is the home directory), `board` |
+| `remove_firmware` | Takes the loaded firmware file off a board: `run_simulation` builds the code of the board again | `board` |
 
 Simulation:
 
@@ -296,8 +305,23 @@ over.
   browser, not for one tab), and you can take the consent back at any time (see above).
 - The agent works only with the project open in the tab, its build and its simulation. There are no
   tools for your account, your other projects, sharing and visibility, export, the simulator's
-  network, the local network helper or uploading firmware. A password attribute that is set (such
-  as a board's Wi-Fi password) reads as `<hidden>`; the agent can still set one.
+  network or the local network helper. A password attribute that is set (such as a board's Wi-Fi
+  password) reads as `<hidden>`; the agent can still set one.
+- **Files of your disk.** The bridge reads a file in one case only: the agent calls `load_firmware`
+  with its path. It reads one regular file by an absolute path, with the extension `.bin`, `.elf`,
+  `.uf2` or `.hex` and at most 32 MiB; this list is fixed in the bridge, whatever the tool list of
+  the editor says, and a link is followed only to a file of these types. On Windows a network or
+  device path (`\\server\share\...`) is refused, whether the agent writes it or a link on the way
+  leads to it: opening one would make your computer sign in to a server someone else named. A
+  drive with a letter and a network folder mounted into the file system (NFS, autofs) are read like
+  a local disk: you connected those. The file goes to the editor tab over the connection on
+  `127.0.0.1` and is kept in the storage of your browser, as a file you upload by hand is; the
+  project keeps its name and checksum. It is not sent to the Jumperly server, and the result of the
+  tool has the name, the kind and the size, not the content (the agent can still run the image and
+  read what it prints). The agent chooses the path, so it can load any such file your account can
+  read; the approval prompt of your MCP client shows the path, unless you allowed the tool for
+  good. The bridge logs the size of a file, never its path or content, and writes nothing to the
+  disk but its own pairing code file and launch page.
 - Builds started by the agent go through the editor tab like your own: the same build server queue
   and cache.
 - Everything the agent reads (the circuit, code files, Serial output, part names, warnings) goes to
@@ -327,6 +351,18 @@ port: restart the other agent sessions.
 
 **"this editor tab is outdated, reload it"** The agent called a tool the open tab does not have: the
 editor was updated after the tab was opened. Reload the tab.
+
+**"this tool needs the Jumperly bridge 0.2.0 or newer ..."** `load_firmware` takes a file the
+bridge reads from your disk, and the bridge your agent started is older. `npx` keeps running the
+version it downloaded once: make the server command `npx -y @jumperly/mcp@latest` in the
+configuration of your agent (or name the version, `@jumperly/mcp@0.2.0`), restart the agent session
+and start a new conversation.
+
+**"path: ... is not an absolute path ..."** The bridge is started by your MCP client and does not
+know the directory the agent works in: the agent has to give the whole path
+(`/home/you/project/build/app.bin`, `C:\Users\you\project\build\app.bin`, or one that starts with
+`~`). The file is read on the computer the bridge runs on; with an agent on another machine (SSH, a
+dev container) that is the machine of the agent, not the one of the browser.
 
 **"No Jumperly editor tab is connected ..."** Open the link from the message and allow the agent;
 if the editor is open with the agent turned off, turn it on in the indicator menu. With

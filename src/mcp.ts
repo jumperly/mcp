@@ -5,9 +5,16 @@ import {
   type Transport,
 } from '@modelcontextprotocol/server';
 import { type StdioServerHandle, serveStdio } from '@modelcontextprotocol/server/stdio';
-import { type EditorLink, NoTabError, type ToolOutcome } from './hub';
+import { type EditorLink, INTERRUPTED, NoTabError, TAB_CLOSED, type ToolOutcome } from './hub';
+import { LocalFileError, filePieces, localFileOf, readLocalFile } from './local-file';
 import type { TabOpener } from './opener';
-import type { AgentToolDef, AgentToolsFile } from './protocol/agent-protocol';
+import {
+  AGENT_FILE_ARG,
+  AGENT_FILE_PIECE_MAX,
+  type AgentLocalFile,
+  type AgentToolDef,
+  type AgentToolsFile,
+} from './protocol/agent-protocol';
 
 export const SERVER_NAME = 'jumperly';
 
@@ -58,6 +65,10 @@ export interface McpBridge {
   close(): Promise<void>;
 }
 
+/** What a call tells the agent when the tab left with a part of a file. */
+export const TAB_LEFT_MID_FILE =
+  'the editor tab went away while the file was being sent; nothing was loaded, call the tool again';
+
 /** No tab took the call: the caller gets one. */
 const NO_TAB = Symbol('no tab');
 
@@ -70,12 +81,15 @@ const toolError = (text: string): CallToolResult => ({
  * The MCP side of the bridge, on the SDK's low-level server: the tool list comes as ready JSON
  * Schemas (the connected tab's, else the tools file's) plus `open_editor`; every other call goes
  * to the tab through `link`, its content back as is. A call without a tab gets one through
- * `opener` and goes again, once.
+ * `opener` and goes again, once. A tool that declares a local file gets it read here (the tab
+ * cannot read a path) and sent with the call, a large one over several calls.
  */
 export function createMcpServer(deps: {
   link: EditorLink;
   opener: TabOpener;
   fetchTools: () => Promise<AgentToolsFile | null>;
+  /** The home directory: a leading `~` of a file path. */
+  home: string;
   version: string;
   log?: (line: string) => void;
 }): McpBridge {
@@ -149,14 +163,83 @@ export function createMcpServer(deps: {
       if (list) content.push({ type: 'text', text: lateInstructionsText(list.instructions) });
       return { content };
     }
+    // The piece of a file is the bridge's to add: one an agent sends is not what a disk holds.
+    const { [AGENT_FILE_ARG]: _forged, ...own } = args;
+    const file = fileOf(await currentList(), name);
+    return file ? sendFile(name, own, file, signal) : relayWithTab(name, own, signal);
+  }
+
+  /** What `list` declares about a file argument of the tool `name`. */
+  const fileOf = (list: AgentToolsFile | null, name: string): AgentLocalFile | null =>
+    localFileOf(list?.tools.find((t) => t.name === name));
+
+  /**
+   * The call's result; without a tab, one is waited for (and opened) and the call goes again.
+   * `whole`: the call is not a piece of a file yet, so a tab that declares a file for the tool
+   * when it connects (the tools file was missing or older than the tool) gets the file.
+   */
+  async function relayWithTab(
+    name: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal,
+    whole = true,
+  ): Promise<CallToolResult> {
     const first = await relay(name, args, signal);
     if (first !== NO_TAB) return first;
     const { connected, link } = await deps.opener.ensureTab(signal);
     if (connected) {
+      const file = whole ? fileOf(deps.link.tools(), name) : null;
+      if (file) return sendFile(name, args, file, signal);
       const again = await relay(name, args, signal);
       if (again !== NO_TAB) return again;
     }
     return toolError(deps.link.problem?.() ?? noTabText(link));
+  }
+
+  /** Whether a call ended because the link to the tab was lost, not by the tab's answer. */
+  const linkLost = (result: CallToolResult): boolean => {
+    const [block] = result.content;
+    return block?.type === 'text' && (block.text === TAB_CLOSED || block.text === INTERRUPTED);
+  };
+
+  /**
+   * A call of a tool that takes a local file: the file is read first (a path it does not read
+   * opens no editor), then goes piece by piece, each a call of the tool with the agent's arguments
+   * and the piece. The tab answers a piece that is not the last with what it has, so only the last
+   * answer is the tool's; an error of any piece ends the call. A link lost under a piece that is
+   * not the last loaded nothing, whatever the link's own text says about a call that may have run.
+   */
+  async function sendFile(
+    name: string,
+    args: Record<string, unknown>,
+    file: AgentLocalFile,
+    signal: AbortSignal,
+  ): Promise<CallToolResult> {
+    let bytes: Buffer;
+    try {
+      bytes = await readLocalFile(args[file.param], file, deps.home);
+    } catch (err) {
+      if (err instanceof LocalFileError) return toolError(err.message);
+      throw err;
+    }
+    let result: CallToolResult | undefined;
+    let calls = 0;
+    for (const piece of filePieces(bytes)) {
+      if (signal.aborted) return toolError('the call was cancelled');
+      const withPiece = { ...args, [AGENT_FILE_ARG]: piece };
+      // Only the first piece waits for a tab: one that comes later has not got the pieces before.
+      const sent: CallToolResult | typeof NO_TAB =
+        calls === 0
+          ? await relayWithTab(name, withPiece, signal, false)
+          : await relay(name, withPiece, signal);
+      if (sent === NO_TAB) return toolError(TAB_LEFT_MID_FILE);
+      const last = piece.offset + AGENT_FILE_PIECE_MAX >= piece.size;
+      if (sent.isError) return !last && linkLost(sent) ? toolError(TAB_LEFT_MID_FILE) : sent;
+      result = sent;
+      calls++;
+    }
+    log(`${name}: a file of ${bytes.length} bytes in ${calls} call${calls === 1 ? '' : 's'}`);
+    return result ?? toolError(`${file.param}: the file is empty`);
   }
 
   /**

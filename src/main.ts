@@ -140,6 +140,7 @@ async function serve(
     link: editor,
     opener: createTabOpener({ link: editor, url: link, noOpen: config.noOpen }),
     fetchTools: () => fetchToolsFile(config.appUrl, { log }),
+    home: homedir(),
     version: VERSION,
     log,
   });
