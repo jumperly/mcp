@@ -233,7 +233,7 @@ Simulation:
 | `read_serial` | The Serial output of a board in the current run; reads on from a cursor and can wait for a text | `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
 | `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |
 | `read_state` | What the canvas shows of a running simulation: part states (an LED's brightness, a switch's position...) and the levels, voltages and PWM of board pins | `parts` |
-| `operate_part` | Operates a part as you do with the mouse while the simulation runs: buttons, switches, keypad keys, encoders, sensor triggers, the reset and boot buttons of boards, a finger at a point of a touch screen | `part`, `action` (`click`, `press`, `release`, `set`), `control`, `value`, `x` and `y` (the point of the press inside the control, 0-1 from its left and top edge), `holdMs` (20-5000, default 150) |
+| `operate_part` | Operates a part as you do with the mouse while the simulation runs: buttons, switches, keypad keys, encoders, sensor triggers, the reset and boot buttons of boards, a finger at a point of a touch screen | `part`, `action` (`click`, `press`, `release`, `set`), `control`, `value`, `x` and `y` (the point of the press inside the control, 0-1 from its left and top edge), `holdMs` (20-5000, default 150: how long `click` holds, in the time of the device, so the firmware sees the whole press however slow the simulation is) |
 
 The bridge's own tool:
 
