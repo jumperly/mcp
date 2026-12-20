@@ -447,6 +447,10 @@ directories and clients read. The registry takes the name from the `mcpName` fie
 and the right to it from the repository (GitHub OIDC, no secret), so `server.json` carries the same
 version as `npm/package.json`: raise both together (`test/server-json.test.ts` checks it).
 
+`glama.json` names the GitHub accounts that maintain the server's listing in the
+[Glama directory](https://glama.ai/mcp/servers/jumperly/mcp): Glama reads it from the root of the
+repository when a listing is claimed.
+
 ## License
 
 [MIT](LICENSE)
