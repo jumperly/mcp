@@ -5,9 +5,10 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
 client) work in the Jumperly editor open in your browser: find parts, place and wire them, write the
-sketch, build and run the simulation, read the Serial output, press buttons. The tools run in the
-editor tab, so you watch the circuit appear on the canvas and can step in at any time; every change
-the agent makes to the circuit is a step you can undo.
+sketch or load a ready firmware file (an ESP-IDF build, for one), build and run the simulation, pause
+and resume it (also for a set device time), read the Serial output, press buttons and take a picture
+of a display's screen. The tools run in the editor tab, so you watch the circuit appear on the canvas
+and can step in at any time; every change the agent makes to the circuit is a step you can undo.
 
 ```
 your agent (Claude Code, Cursor, ...)
@@ -187,7 +188,7 @@ editor's language.
 Common rules:
 
 - `board` is the id of a board part; it may be left out when the project has one board.
-- A pin is `"partId:pin"`, e.g. `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
+- A pin is `"partId:pin"`, for example `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
 - `add_part` takes `x`, `y`: canvas pixels of the part's top-left corner on a 10 px grid. Without
   them a part goes to a free spot, and wires find their own paths.
 - During a simulation the circuit is frozen but for live attributes.
@@ -208,7 +209,7 @@ Circuit:
 | `get_circuit` | The open project: its name, whether it can be edited, the simulation status, boards, parts (`firmware` on a board that runs a loaded firmware file), wires, nets, wires with a loose end, circuit warnings | - |
 | `get_picture` | A PNG of the circuit as the export draws it (not the state of a running simulation) and how its pixels map to the canvas | `maxSize` (256-2048, default 1024) |
 | `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
-| `update_part` | Moves, turns or flips a part and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
+| `update_part` | Moves a part (`x`, `y`: its top-left corner, as for `add_part`), turns or flips it and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
 | `remove_parts` | Removes parts with every wire that ends on them | `ids` (1-50) |
 | `connect` | Adds wires between pins; an unknown part or pin refuses the whole call and lists every problem; the color defaults to black for ground, red for supply, green otherwise | `wires`: 1-40 of `{ from, to, color }` |
 | `remove_wires` | Removes wires | `ids` (1-50) |
@@ -239,8 +240,8 @@ Simulation:
 |------|--------------|---------------|
 | `run_simulation` | Builds the code and starts the simulation, as the Run button does; waits until it runs or fails, or `waitMs` passes; returns the status with build diagnostics and simulator warnings; a run that first asks the person in the tab about the saved flash memory of a board (an ESP32 board keeps its flash between runs) answers at once with status `starting` and `waitingFor`: only the person can answer, the run starts or ends after that | `restart`, `waitMs` (0-110000, default 45000) |
 | `stop_simulation` | Stops the simulation (or a build) and waits until it has stopped | - |
-| `pause_simulation` | Pauses the running simulation, as the Pause button does, and waits until it has paused: the device time stands still until `resume_simulation`; while it is paused `read_state`, `read_serial`, `send_serial` and `get_screen` work, and so do `press`, `release` and `set` of `operate_part`; it clears a pause `resume_simulation` scheduled; already paused, it is no error | - |
-| `resume_simulation` | Resumes a paused simulation, as the Resume button does; a running one goes on. With `forMs` the simulation runs that much device time and pauses again: the answer has `ranMs`, the simulation time that really passed (at least `forMs`, at most one simulation step more), and while it waits other calls go on; still running at `waitMs` (a simulation slower than real time), it answers with `pausesInMs` and the pause stays scheduled. Without `forMs` it clears a scheduled pause | `forMs` (1-600000, device time), `waitMs` (0-50000, default 30000, wall time) |
+| `pause_simulation` | Pauses the running simulation, as the Pause button does, and waits until it has paused: the device time stands still until `resume_simulation`; while it is paused `read_state`, `read_serial`, `send_serial` and `get_screen` work, and so do `press`, `release` and `set` of `operate_part` and `update_part` with attributes marked live; it clears a pause `resume_simulation` scheduled; already paused, it is no error | - |
+| `resume_simulation` | Resumes a paused simulation, as the Resume button does; a running one goes on. With `forMs` the simulation runs that much device time and pauses again: the answer has `ranMs`, the simulation time that really passed (at least `forMs`, at most one simulation step more), and while it waits other calls go on; still running at `waitMs` (as a rule with `waitMs: 0`, which answers once the simulation takes the resume, or with a simulation slower than real time), it answers with `pausesInMs` and the pause stays scheduled. Without `forMs` it clears a scheduled pause | `forMs` (1-600000, device time), `waitMs` (0-50000, default 30000, wall time) |
 | `get_status` | The simulation status (with `pausesInMs` while a pause of `resume_simulation` waits); can wait while it builds or starts, but not while a starting run waits for the person's answer about the saved flash memory of a board (`waitingFor`) | `waitMs` (0-50000, default 0) |
 | `read_serial` | The Serial output of a board in the current run; reads on from a cursor and can wait for a text | `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
 | `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |

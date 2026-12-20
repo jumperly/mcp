@@ -3,9 +3,11 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another
 MCP client) work in the Jumperly editor open in your browser: find parts, place and wire them, write
-the sketch, build and run the simulation, read the Serial output, press buttons. The tools run in
-the editor tab, so you watch the circuit appear on the canvas and can step in at any time; every
-change the agent makes to the circuit is a step you can undo.
+the sketch or load a ready firmware file (an ESP-IDF build, for one), build and run the simulation,
+pause and resume it (also for a set device time), read the Serial output, press buttons and take a
+picture of a display's screen. The tools run in the editor tab, so you watch the circuit appear on
+the canvas and can step in at any time; every change the agent makes to the circuit is a step you
+can undo.
 
 No account, no API key, no settings: Node.js 22 or newer and a browser. The site has a page about
 the server: [jumperly.dev/en/mcp](https://jumperly.dev/en/mcp/).
