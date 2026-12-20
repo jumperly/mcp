@@ -181,16 +181,16 @@ The tool list comes from the editor, not from this package: when the agent conne
 a new version of the editor, without updating the package; the one exception is a tool that takes
 a file of your disk (`load_firmware`): the bridge reads the file, so the tool needs version 0.2.0 or
 later of the package. Results are English text (compact JSON; `read_file` returns the bare file text,
-`get_picture` adds a PNG) whatever the language of the editor; only the `error` field of the simulation status is in the
+`get_picture` and `get_screen` add a PNG) whatever the language of the editor; only the `error` field of the simulation status is in the
 editor's language.
 
 Common rules:
 
 - `board` is the id of a board part; it may be left out when the project has one board.
-- A pin is `"partId:pin"`, for example `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
-- Coordinates are canvas pixels of a part's top-left corner on a 10 px grid. Without them a part
-  goes to a free spot, and wires find their own paths.
-- While a simulation runs the circuit cannot change: only attributes marked live do.
+- A pin is `"partId:pin"`, e.g. `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
+- `add_part` takes `x`, `y`: canvas pixels of the part's top-left corner on a 10 px grid. Without
+  them a part goes to a free spot, and wires find their own paths.
+- During a simulation the circuit is frozen but for live attributes.
 - Parts marked beta in the editor are left out: `search_parts` does not list them and `add_part`
   refuses them.
 
@@ -199,7 +199,7 @@ Catalog:
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
 | `search_parts` | Finds parts by name, type or alias, best matches first; gives the type that `add_part` takes and the number of pins | `query`, `category`, `limit` (1-50, default 20) |
-| `get_part` | Everything about a part type: pins (the first 80), attributes with their values and ranges, size, board details, datasheet facts | `type`, `allPins` |
+| `get_part` | Everything about a part type: pins (the first 80), attributes with their values and ranges, size, the pixel matrix of a display's screen (`get_screen` takes its picture), board details, datasheet facts | `type`, `allPins` |
 
 Circuit:
 
@@ -229,17 +229,24 @@ Firmware file:
 | `load_firmware` | Loads a ready firmware file from the disk of the computer the bridge runs on into a board, as **Upload firmware** of the board's menu does: `.bin` (the application or the whole flash), `.elf` or `.uf2` for an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 board (a file with the application only gets the bootloader and the partition table of the board's `partitionScheme` attribute and module at every run, as an upload from the Arduino IDE does; a whole-flash file runs with its own), `.hex` or `.elf` for an Arduino or ATtiny (AVR) board, `.uf2`, `.elf` or `.bin` for a Raspberry Pi Pico board; at most 32 MiB; from then on `run_simulation` runs this file on the board without building its code, and the code files stay; not while a simulation is under way; needs version 0.2.0 or later of this package | `path` (absolute; a leading `~` is the home directory), `board` |
 | `remove_firmware` | Takes the loaded firmware file off a board: `run_simulation` builds the code of the board again | `board` |
 
+The file may come from any toolchain: an ESP-IDF 5.5 build for ESP32, ESP32-S3, ESP32-C3 or ESP32-C6
+runs as an Arduino one does (the application `.bin`, the whole flash of `idf.py merge-bin`, or the
+`.elf`).
+
 Simulation:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
 | `run_simulation` | Builds the code and starts the simulation, as the Run button does; waits until it runs or fails, or `waitMs` passes; returns the status with build diagnostics and simulator warnings; a run that first asks the person in the tab about the saved flash memory of a board (an ESP32 board keeps its flash between runs) answers at once with status `starting` and `waitingFor`: only the person can answer, the run starts or ends after that | `restart`, `waitMs` (0-110000, default 45000) |
 | `stop_simulation` | Stops the simulation (or a build) and waits until it has stopped | - |
-| `get_status` | The simulation status; can wait while it builds or starts, but not while a starting run waits for the person's answer about the saved flash memory of a board (`waitingFor`) | `waitMs` (0-50000, default 0) |
+| `pause_simulation` | Pauses the running simulation, as the Pause button does, and waits until it has paused: the device time stands still until `resume_simulation`; while it is paused `read_state`, `read_serial`, `send_serial` and `get_screen` work, and so do `press`, `release` and `set` of `operate_part`; it clears a pause `resume_simulation` scheduled; already paused, it is no error | - |
+| `resume_simulation` | Resumes a paused simulation, as the Resume button does; a running one goes on. With `forMs` the simulation runs that much device time and pauses again: the answer has `ranMs`, the simulation time that really passed (at least `forMs`, at most one simulation step more), and while it waits other calls go on; still running at `waitMs` (a simulation slower than real time), it answers with `pausesInMs` and the pause stays scheduled. Without `forMs` it clears a scheduled pause | `forMs` (1-600000, device time), `waitMs` (0-50000, default 30000, wall time) |
+| `get_status` | The simulation status (with `pausesInMs` while a pause of `resume_simulation` waits); can wait while it builds or starts, but not while a starting run waits for the person's answer about the saved flash memory of a board (`waitingFor`) | `waitMs` (0-50000, default 0) |
 | `read_serial` | The Serial output of a board in the current run; reads on from a cursor and can wait for a text | `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
 | `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |
-| `read_state` | What the canvas shows of a running simulation: part states (an LED's brightness, a switch's position...) and the levels, voltages and PWM of board pins | `parts` |
-| `operate_part` | Operates a part as you do with the mouse while the simulation runs: buttons, switches, keypad keys, encoders, sensor triggers, the reset and boot buttons of boards, a finger at a point of a touch screen | `part`, `action` (`click`, `press`, `release`, `set`), `control`, `value`, `x` and `y` (the point of the press inside the control, 0-1 from its left and top edge), `holdMs` (20-5000, default 150: how long `click` holds, in the time of the device, so the firmware sees the whole press however slow the simulation is) |
+| `read_state` | What the canvas shows of a simulation under way (starting, running or paused): part states (an LED's brightness, a switch's position...) and the levels, voltages and PWM of board pins | `parts` |
+| `get_screen` | A PNG of what the screen of a pixel display (OLED, TFT, e-paper, Nokia 5110) shows now, as the firmware drew it: made from the simulation, so it comes also while the canvas is not on screen; the text block has the panel's size, the scale and what explains a dark picture (`on`, `backlight`, `powered`...); only while a simulation is under way; character and segment displays have no pixel screen (`read_state` gives their state) | `part`, `scale` (1-8; by default the largest that keeps the long side within 640 pixels), `rotate` (0, 90, 180, 270 clockwise; the touch coordinates of `operate_part` stay the panel's) |
+| `operate_part` | Operates a part as you do with the mouse while the simulation runs (`press`, `release` and `set` also while it is paused): buttons, switches, keypad keys, encoders, sensor triggers, the reset and boot buttons of boards, a finger at a point of a touch screen | `part`, `action` (`click`, `press`, `release`, `set`), `control`, `value`, `x` and `y` (the point of the press inside the control, 0-1 from its left and top edge), `holdMs` (20-5000, default 150: how long `click` holds, in the time of the device, so the firmware sees the whole press however slow the simulation is) |
 
 The bridge's own tool:
 
