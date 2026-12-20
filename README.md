@@ -1,5 +1,7 @@
 # @jumperly/mcp
 
+[![Jumperly MCP server on Glama: license, quality and maintenance scores](https://glama.ai/mcp/servers/jumperly/mcp/badges/score.svg)](https://glama.ai/mcp/servers/jumperly/mcp)
+
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
 client) work in the Jumperly editor open in your browser: find parts, place and wire them, write the
