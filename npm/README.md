@@ -7,7 +7,8 @@ the sketch, build and run the simulation, read the Serial output, press buttons.
 the editor tab, so you watch the circuit appear on the canvas and can step in at any time; every
 change the agent makes to the circuit is a step you can undo.
 
-No account, no API key, no settings: Node.js 22 or newer and a browser.
+No account, no API key, no settings: Node.js 22 or newer and a browser. The site has a page about
+the server: [jumperly.dev/en/mcp](https://jumperly.dev/en/mcp/).
 
 ## Usage
 

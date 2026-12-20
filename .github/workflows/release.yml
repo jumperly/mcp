@@ -1,7 +1,8 @@
 # A release of @jumperly/mcp: when npm/package.json carries a version that has no tag vX.Y.Z yet,
 # the tests run, the npm package is published (trusted publishing, with provenance) and a GitHub
-# release vX.Y.Z gets the bundle and the notices; a copy goes to GitHub Packages. A version already
-# published is not published again, so a failed run can simply be re-run.
+# release vX.Y.Z gets the bundle and the notices; the server's entry goes to the official MCP Registry
+# (server.json) and a copy of the package to GitHub Packages. A version already published is not
+# published again, so a failed run can simply be re-run.
 name: release
 on:
   push:
@@ -89,6 +90,51 @@ jobs:
           THIRD-PARTY-NOTICES.txt.
           EOF
           gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+
+  # The entry in the official MCP Registry (registry.modelcontextprotocol.io), which MCP directories
+  # and clients read. server.json names the npm version; the registry checks that the npm package
+  # of that version carries the same name in its "mcpName". The name io.github.jumperly/* is proven
+  # by this repository's OIDC token, so there is no secret. Runs after a release and also by hand
+  # (workflow_dispatch) for a version whose entry failed: an entry that exists is left as it is.
+  registry:
+    needs: [version, publish]
+    if: ${{ always() && needs.version.result == 'success' && (needs.version.outputs.release == 'false' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # Raised by hand, never the mutable "latest": the archive is checked against its signature.
+      MCP_PUBLISHER_VERSION: v1.8.41
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: 'v${{ needs.version.outputs.version }}' }
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      # npm shows a new version a few minutes after the publish; the registry reads it from npm.
+      - name: Wait for the version on npm
+        timeout-minutes: 10
+        run: |
+          until [ "$(npm view "@jumperly/mcp@$VERSION" mcpName 2> /dev/null)" = "io.github.jumperly/mcp" ]; do
+            echo "@jumperly/mcp@$VERSION is not on npm yet"
+            sleep 15
+          done
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish --skip-existing
 
   # The same package in GitHub Packages, so the repository page lists it under Packages. Users
   # install from npmjs.com; this copy is built from the release tag. Runs after a release and also

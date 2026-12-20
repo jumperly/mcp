@@ -18,6 +18,10 @@ the Jumperly editor in a browser tab (app.jumperly.dev)
 No account, no API key, no settings. It needs Node.js 22 or newer and a browser; the bridge opens
 the editor for you.
 
+The short version of this page, with the tools by group, is on the site:
+[jumperly.dev/en/mcp](https://jumperly.dev/en/mcp/) (in Russian:
+[jumperly.dev/mcp](https://jumperly.dev/mcp/)).
+
 ## Install
 
 Add the server to your agent once; the agent starts it by itself.
@@ -436,6 +440,12 @@ in `scripts/notices/`: the build fails and names the file when one is missing. `
 provenance) and a GitHub release `vX.Y.Z` gets the bundle and the notices; a copy goes to GitHub
 Packages (it only links the package to this repository: install from npmjs.com). Other commits
 release nothing.
+
+The same run publishes `server.json` to the official
+[MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.jumperly/mcp`: the entry MCP
+directories and clients read. The registry takes the name from the `mcpName` field of the npm package
+and the right to it from the repository (GitHub OIDC, no secret), so `server.json` carries the same
+version as `npm/package.json`: raise both together (`test/server-json.test.ts` checks it).
 
 ## License
 

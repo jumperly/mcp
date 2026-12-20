@@ -1,9 +1,10 @@
 {
   "name": "@jumperly/mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server of the Jumperly circuit editor and microcontroller simulator: lets an AI agent build circuits, write code and run the simulation in the editor open in your browser.",
   "license": "MIT",
-  "homepage": "https://jumperly.dev",
+  "mcpName": "io.github.jumperly/mcp",
+  "homepage": "https://jumperly.dev/en/mcp/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jumperly/mcp.git"

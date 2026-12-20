@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jumperly/mcp",
+  "title": "Jumperly",
+  "description": "Build circuits, write firmware and run ESP32, Arduino and Pico simulations in the Jumperly editor.",
+  "websiteUrl": "https://jumperly.dev/en/mcp/",
+  "repository": {
+    "url": "https://github.com/jumperly/mcp",
+    "source": "github"
+  },
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@jumperly/mcp",
+      "version": "0.2.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "JUMPERLY_MCP_PORT",
+          "description": "The port on 127.0.0.1 the bridge listens on (1024-65535). Every agent session on the computer needs the same port to share the editor tab.",
+          "format": "number",
+          "default": "3010"
+        },
+        {
+          "name": "JUMPERLY_APP_URL",
+          "description": "The address of the Jumperly editor: the pairing link and the tool list come from it.",
+          "default": "https://app.jumperly.dev"
+        },
+        {
+          "name": "JUMPERLY_MCP_ORIGINS",
+          "description": "Page origins allowed to connect, comma separated; a list replaces the default one (the editor's origin and the local dev servers)."
+        },
+        {
+          "name": "JUMPERLY_MCP_FILE",
+          "description": "The file with the pairing code.",
+          "format": "filepath",
+          "default": "~/.jumperly/mcp.json"
+        },
+        {
+          "name": "JUMPERLY_MCP_NO_OPEN",
+          "description": "Set to 1 to never open the browser: a call without a connected editor tab returns the pairing link instead."
+        }
+      ]
+    }
+  ]
+}
