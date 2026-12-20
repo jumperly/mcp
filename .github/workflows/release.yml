@@ -108,8 +108,9 @@ jobs:
       # Raised by hand, never the mutable "latest": the archive is checked against its signature.
       MCP_PUBLISHER_VERSION: v1.8.41
     steps:
+      # No repository token is left on disk for the downloaded program to read.
       - uses: actions/checkout@v5
-        with: { ref: 'v${{ needs.version.outputs.version }}' }
+        with: { ref: 'v${{ needs.version.outputs.version }}', persist-credentials: false }
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
       - name: Download and verify mcp-publisher
         run: |
@@ -129,7 +130,7 @@ jobs:
       - name: Wait for the version on npm
         timeout-minutes: 10
         run: |
-          until [ "$(npm view "@jumperly/mcp@$VERSION" mcpName 2> /dev/null)" = "io.github.jumperly/mcp" ]; do
+          until [ "$(npm view --prefer-online "@jumperly/mcp@$VERSION" mcpName 2> /dev/null)" = "io.github.jumperly/mcp" ]; do
             echo "@jumperly/mcp@$VERSION is not on npm yet"
             sleep 15
           done
