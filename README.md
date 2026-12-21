@@ -22,8 +22,8 @@ No account, no API key, no settings. It needs Node.js 22 or newer and a browser;
 the editor for you.
 
 The short version of this page, with the tools by group, is on the site:
-[jumperly.dev/en/mcp](https://jumperly.dev/en/mcp/) (in Russian:
-[jumperly.dev/mcp](https://jumperly.dev/mcp/)).
+[jumperly.dev/mcp](https://jumperly.dev/mcp/) (in Russian:
+[jumperly.dev/ru/mcp](https://jumperly.dev/ru/mcp/)).
 
 ## Install
 

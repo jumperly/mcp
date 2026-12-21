@@ -10,7 +10,7 @@ the canvas and can step in at any time; every change the agent makes to the circ
 can undo.
 
 No account, no API key, no settings: Node.js 22 or newer and a browser. The site has a page about
-the server: [jumperly.dev/en/mcp](https://jumperly.dev/en/mcp/).
+the server: [jumperly.dev/mcp](https://jumperly.dev/mcp/).
 
 ## Usage
 

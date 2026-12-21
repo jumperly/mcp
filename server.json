@@ -3,7 +3,7 @@
   "name": "io.github.jumperly/mcp",
   "title": "Jumperly",
   "description": "Build circuits, write firmware and run ESP32, Arduino and Pico simulations in the Jumperly editor.",
-  "websiteUrl": "https://jumperly.dev/en/mcp/",
+  "websiteUrl": "https://jumperly.dev/mcp/",
   "repository": {
     "url": "https://github.com/jumperly/mcp",
     "source": "github"
