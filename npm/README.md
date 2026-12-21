@@ -3,7 +3,7 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another
 MCP client) work in the Jumperly editor open in your browser: find parts, place and wire them, write
-the sketch or load a ready firmware file (an ESP-IDF build, for one), build and run the simulation,
+Arduino or ESP-IDF code, load a ready firmware file, build and run the simulation,
 pause and resume it (also for a set device time), read the Serial output, press buttons and take a
 picture of a display's screen. The tools run in the editor tab, so you watch the circuit appear on
 the canvas and can step in at any time; every change the agent makes to the circuit is a step you
@@ -54,6 +54,15 @@ npx -y @jumperly/mcp --version
 ```
 
 Everything except MCP (these commands' output, errors, the log) goes to stderr.
+
+## ESP-IDF from source
+
+Ask the agent to build an ESP-IDF 5.5.5 project for ESP32, ESP32-S3, ESP32-C3 or ESP32-C6.
+It selects `esp-idf` with `set_framework`, edits `app_main` in `main/main.c` with `write_file`,
+then calls `run_simulation` and checks `get_status`. The example prints to UART0.
+Jumperly builds C and C++ under `main/` and generates the CMake files. No local SDK is required.
+A previously uploaded firmware file runs until `remove_firmware`. Switching back to `arduino`
+keeps your source files.
 
 ## Security
 

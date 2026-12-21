@@ -4,8 +4,8 @@
 
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
-client) work in the Jumperly editor open in your browser: find parts, place and wire them, write the
-sketch or load a ready firmware file (an ESP-IDF build, for one), build and run the simulation, pause
+client) work in the Jumperly editor open in your browser: find parts, place and wire them, write an
+Arduino sketch or ESP-IDF project, load a ready firmware file, build and run the simulation, pause
 and resume it (also for a set device time), read the Serial output, press buttons and take a picture
 of a display's screen. The tools run in the editor tab, so you watch the circuit appear on the canvas
 and can step in at any time; every change the agent makes to the circuit is a step you can undo.
@@ -218,12 +218,31 @@ Code:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
+| `set_framework` | Select Arduino or ESP-IDF for one supported ESP32 board. Both sets of source files are preserved. | `framework` (`arduino` or `esp-idf`), `board` |
+| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks every file outside `main/` for ESP-IDF. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
 | `read_file` | The text of a file; with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
-| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, by a path with up to 8 folders; the build compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
+| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, by a path with up to 8 folders; ESP-IDF takes sources and headers under `main/`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
 
-Firmware file:
+### Build ESP-IDF from source
+
+On ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, `get_part` lists the available frameworks under
+`board.build.frameworks`. Check `get_circuit` for the board id, current framework and any loaded firmware.
+
+1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"esp-idf"}`.
+   Substitute your board id. If `main/` contains no C or C++ sources, the tool creates `main/main.c`.
+2. Run the example or use `write_file` to replace it with your own `void app_main(void)`.
+   For C++, use `extern "C" void app_main()` and keep only one definition across all source files.
+3. Call `run_simulation`. A loaded firmware file takes precedence until `remove_firmware`.
+   While the status is `building`, poll `get_status`. The build timeout is 300 seconds plus queue time.
+   Use `read_serial` to check the example output on UART0.
+4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`.
+
+The server uses ESP-IDF 5.5.5 and builds `.c` and `.cpp` files in `main/` and its subfolders.
+Headers can use `.h` or `.hpp`. The server generates CMake files and manages SDK settings.
+Custom components, partition tables, Arduino libraries and `data/` images are outside this build.
+
+### Firmware file
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
