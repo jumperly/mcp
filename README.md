@@ -225,7 +225,7 @@ Code:
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
 | `check_python` | Checks the syntax of every `.py` file of a MicroPython board with the compiler of MicroPython 1.29.0; nothing runs; `errors` has the file, the line and the message, one per file at most | `board` |
 | `check_cmake` | Checks the `CMakeLists.txt` files of an ESP-IDF board: errors and warnings with a stable code, the reason, the exact place, the requested and the effective value; `canBuild` | `board`, `offset` |
-| `check_sdkconfig` | The same for `sdkconfig.defaults`, with the options that are applied | `board`, `offset` |
+| `check_sdkconfig` | The same for `sdkconfig.defaults` and for the `Kconfig` and `Kconfig.projbuild` files of the project: the lines that are applied, the options the project declares with the value each one is expected to end up with, and a file the build does not read as a whole, with the rename or move that fixes it | `board`, `offset` |
 | `get_build_config` | The configuration an ESP-IDF board is built with: options, components, sources and the files the builder writes (the text of one with `file`); `state` is `forecast`, or `confirmed` by the last build of exactly these files | `board`, `offset`, `file` |
 | `get_build_overrides` | What the build does otherwise than the project files say, and why; and what Jumperly decides for every project | `board`, `offset` |
 | `search_packages` | Searches the official MicroPython index (mip); with `name` the versions and files of one package, with `installed: true` what the board has | `query`, `offset`, `name`, `version`, `installed`, `board` |
@@ -277,7 +277,9 @@ A project can bring its own files, written with `write_file` under their usual p
 - `CMakeLists.txt` with `project()`, `EXTRA_COMPONENT_DIRS`, `COMPONENTS` and `PROJECT_VER`;
 - `main/CMakeLists.txt` and `components/<name>/CMakeLists.txt` with `idf_component_register`,
   `target_compile_definitions` and `target_compile_options`;
-- `sdkconfig.defaults` with options of the published list, such as `CONFIG_FREERTOS_HZ`;
+- `sdkconfig.defaults` with options of the published list, such as `CONFIG_FREERTOS_HZ`, and with
+  options the project declares itself;
+- `Kconfig` and `Kconfig.projbuild` in `main/` or `components/<name>/` with options of the project;
 - files for `EMBED_FILES`, binary ones with `encoding: "base64"`.
 
 The server never runs a CMake file of the project. It reads the supported declarations and writes CMake
@@ -305,9 +307,38 @@ what is replaced. For example, `set(IDF_TARGET esp32)` on an ESP32-C3 board give
 }
 ```
 
+A project declares its own options in `Kconfig` or `Kconfig.projbuild` inside `main/` or a component,
+and sets them in `sdkconfig.defaults`. The real Kconfig of ESP-IDF computes them, so a range, a
+dependency and a choice work as in ESP-IDF. A part of the language is read: `config`, `menuconfig`,
+`bool`, `int`, `hex`, `string`, `prompt`, `default`, `range`, `depends on`, `menu`, `choice`, `if`,
+and `select` and `imply` among options of the project. Macros, `source` lines and a second definition
+of an ESP-IDF option are skipped with a warning; a syntax error stops the build. This is not full
+Kconfig support and there is no menuconfig.
+
+A finding at a line for such an option has `final`: `value` (`effective` is what the option ends up
+with, the same at every line of it), `absent` (its condition does not hold, so the option is not in
+the configuration) or `unknown` (only a build tells). A file the build does not read at all, such as
+`sdkconfig.default` or a `Kconfig` in the project root, gives one finding with `scope: "file"` and a
+`fix`:
+
+```json
+{
+  "severity": "warning",
+  "code": "sdkconfig.notSelected",
+  "file": "sdkconfig.default",
+  "line": 1,
+  "scope": "file",
+  "fix": { "kind": "rename", "to": "sdkconfig.defaults" }
+}
+```
+
+To take the fix, write the text under the new path with `write_file` and remove the old file with
+`delete_file`. `get_build_config` lists every option of the project with `declaredBy: "project"`, the
+place of its declaration, `expected` and, after a build of the same files, `actual`.
+
 These four tools only read: no file changes and no build starts. When several boards are built with
-ESP-IDF, name one in `board`. `idf_component.yml` dependencies, custom partition tables, Kconfig files,
-Arduino libraries and `data/` images are outside this build.
+ESP-IDF, name one in `board`. `idf_component.yml` dependencies, custom partition tables, Arduino
+libraries and `data/` images are outside this build.
 
 ### Firmware file
 
