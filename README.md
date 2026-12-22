@@ -336,9 +336,17 @@ To take the fix, write the text under the new path with `write_file` and remove 
 `delete_file`. `get_build_config` lists every option of the project with `declaredBy: "project"`, the
 place of its declaration, `expected` and, after a build of the same files, `actual`.
 
+`idf_component.yml` in `main/` or in a component takes packages of the ESP Component Registry, for example
+`espressif/led_strip: "^3.0.0"` under `dependencies`. The build server chooses the versions with the
+solver of ESP-IDF, checks the archives and builds without a network. The first build writes
+`dependencies.lock` into the project, and later builds keep its versions. `check_cmake` reads the
+manifests and the lock, `get_build_config` lists the packages with their versions. A missing package, a
+version conflict or a package for another chip is known after a build only and is in `get_status`. Git,
+`path` and other registries are not supported.
+
 These four tools only read: no file changes and no build starts. When several boards are built with
-ESP-IDF, name one in `board`. `idf_component.yml` dependencies, custom partition tables, Arduino
-libraries and `data/` images are outside this build.
+ESP-IDF, name one in `board`. Custom partition tables, Arduino libraries
+and `data/` images are outside this build.
 
 ### Firmware file
 
