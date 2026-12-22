@@ -223,24 +223,33 @@ Code:
 | `read_file` | The text of a file; with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
 | `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; ESP-IDF takes sources and headers under `main/`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
+| `check_python` | Checks the syntax of every `.py` file of a MicroPython board with the compiler of MicroPython 1.29.0; nothing runs; `errors` has the file, the line and the message, one per file at most | `board` |
+| `search_packages` | Searches the official MicroPython index (mip); with `name` the versions and files of one package, with `installed: true` what the board has | `query`, `offset`, `name`, `version`, `installed`, `board` |
+| `install_package` | Installs a package with its dependencies into `lib/` of a MicroPython board, or changes its version; one undo step. A file in the way changes nothing: `conflicts` lists it, `decisions` answers | `name`, `version`, `board`, `decisions` |
+| `remove_package` | Removes an installed package and the dependencies only it needed; files changed by hand stay | `name`, `board` |
 
 ### Run MicroPython from source
 
-Supported targets are ESP32, ESP32-S3, ESP32-C3, ESP32-C6 and the original Raspberry Pi Pico
-(RP2040). Check `get_part` for the available frameworks. Stop the simulation before switching.
+Supported targets are ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F and ESP-01S), Raspberry
+Pi Pico (RP2040), Pico W and Pico 2 (RP2350). Check `get_part` for the available frameworks and for
+`wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards, ESP8266 and Pico W run
+without a network, and Bluetooth is not simulated for MicroPython. Jumperly automatically loads the bundled
+official firmware for each supported board, including ESP8266 and Pico W.
+Stop the simulation before switching.
 
 1. Call `set_framework` with `{"board":"mcu1","framework":"micropython"}`, using the actual board id.
 2. Use `write_file` to replace the example in `main.py`. Optional `boot.py` runs first.
-   Place modules in `lib/`. The interpreter uses the project's `.py` files and its built-in modules.
+   Place modules in `lib/`, or let `install_package` put a package of the official index there.
+   `check_python` checks the syntax; `run_simulation` does the same check first.
 3. Call `run_simulation`. A loaded firmware file still wins until `remove_firmware`.
    The browser runs MicroPython 1.29.0 on the simulated MCU without submitting a compiler job.
-4. Use `read_serial` on UART0 (ESP32) or USB CDC (Pico) for output, tracebacks and the REPL prompt.
+4. Use `read_serial` on UART0 (ESP32, ESP8266) or USB CDC (Pico) for output, tracebacks and the REPL prompt.
    At the prompt call `send_serial` with `{"text":"print(6*7)","lineEnding":"cr"}`.
    Send byte 3 to interrupt or byte 4 at the prompt for a soft reset, using `lineEnding: "none"`.
 
 Stop and run again after editing. Project sources replace their copies on the board at launch.
-Other files written by the program stay in local flash when persistence is enabled. No pip package
-installation, Arduino libraries or `data/` injection is used for this mode.
+Other files written by the program stay in local flash when persistence is enabled. PyPI, pip,
+`.mpy` files, Arduino libraries and `data/` are not used in this mode.
 
 ### Build ESP-IDF from source
 

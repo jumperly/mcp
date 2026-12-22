@@ -57,10 +57,16 @@ Everything except MCP (these commands' output, errors, the log) goes to stderr.
 
 ## MicroPython
 
-Ask the agent to run MicroPython 1.29.0 on ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or Raspberry Pi
-Pico (RP2040). It selects `micropython` with `set_framework`, edits `main.py` with `write_file`
+Ask the agent to run MicroPython 1.29.0 on ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F,
+ESP-01S), Raspberry Pi Pico, Pico W or Pico 2. It selects `micropython` with `set_framework`, edits `main.py` with `write_file`
 and calls `run_simulation`. Use `boot.py` for startup and `lib/` for modules. The agent can use
 `read_serial` and `send_serial` (with `lineEnding` set to `cr`) for the Python REPL.
+
+`check_python` checks the syntax without running anything. `search_packages`, `install_package` and
+`remove_package` manage packages of the official MicroPython index (mip) in `lib/`. PyPI, pip and
+`.mpy` files are not supported. Wi-Fi in MicroPython works on the ESP32 boards. ESP8266 and Pico W run
+without a network, and Bluetooth is not simulated for MicroPython. The simulator automatically loads
+the bundled firmware for each supported board, including ESP8266 and Pico W.
 
 ## ESP-IDF from source
 
