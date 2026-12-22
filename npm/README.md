@@ -73,7 +73,15 @@ the bundled firmware for each supported board, including ESP8266 and Pico W.
 Ask the agent to build an ESP-IDF 5.5.5 project for ESP32, ESP32-S3, ESP32-C3 or ESP32-C6.
 It selects `esp-idf` with `set_framework`, edits `app_main` in `main/main.c` with `write_file`,
 then calls `run_simulation` and checks `get_status`. The example prints to UART0.
-Jumperly builds C and C++ under `main/` and generates the CMake files. No local SDK is required.
+No local SDK is required.
+
+Without CMake files, Jumperly builds C and C++ under `main/` and generates them. A project can also bring
+its own `CMakeLists.txt` files, `components/`, `sdkconfig.defaults` and embedded files. The server reads
+the supported declarations and never runs CMake code of the project, so arbitrary CMake is not
+supported. `check_cmake` and `check_sdkconfig` name problems by file and line, `get_build_config` shows
+the resulting configuration, and `get_build_overrides` explains what the board or the builder replaces,
+for example another `IDF_TARGET`. These tools only read.
+
 A previously uploaded firmware file runs until `remove_firmware`. Switching back to `arduino`
 keeps your source files.
 

@@ -219,11 +219,15 @@ Code:
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
 | `set_framework` | Select the framework for one board. Switching keeps source files. | `framework` (`arduino`, `esp-idf`, `micropython` or `pico-sdk` where supported), `board` |
-| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks every file outside `main/` for ESP-IDF and every file except `.py` for MicroPython. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
-| `read_file` | The text of a file; with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
-| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; ESP-IDF takes sources and headers under `main/`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
+| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a source no component builds for ESP-IDF and every file except `.py` for MicroPython; `binary` marks a binary file of an ESP-IDF project. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
+| `read_file` | The text of a file; a binary file of an ESP-IDF project as base64 (`encoding: "base64"`); with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
+| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; ESP-IDF takes the whole project: `CMakeLists.txt` in the root, `main/` and `components/`, `sdkconfig.defaults`, sources, headers and embedded files, a binary one with `encoding: "base64"`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
 | `check_python` | Checks the syntax of every `.py` file of a MicroPython board with the compiler of MicroPython 1.29.0; nothing runs; `errors` has the file, the line and the message, one per file at most | `board` |
+| `check_cmake` | Checks the `CMakeLists.txt` files of an ESP-IDF board: errors and warnings with a stable code, the reason, the exact place, the requested and the effective value; `canBuild` | `board`, `offset` |
+| `check_sdkconfig` | The same for `sdkconfig.defaults`, with the options that are applied | `board`, `offset` |
+| `get_build_config` | The configuration an ESP-IDF board is built with: options, components, sources and the files the builder writes (the text of one with `file`); `state` is `forecast`, or `confirmed` by the last build of exactly these files | `board`, `offset`, `file` |
+| `get_build_overrides` | What the build does otherwise than the project files say, and why; and what Jumperly decides for every project | `board`, `offset` |
 | `search_packages` | Searches the official MicroPython index (mip); with `name` the versions and files of one package, with `installed: true` what the board has | `query`, `offset`, `name`, `version`, `installed`, `board` |
 | `install_package` | Installs a package with its dependencies into `lib/` of a MicroPython board, or changes its version; one undo step. A file in the way changes nothing: `conflicts` lists it, `decisions` answers | `name`, `version`, `board`, `decisions` |
 | `remove_package` | Removes an installed package and the dependencies only it needed; files changed by hand stay | `name`, `board` |
@@ -265,9 +269,45 @@ On ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, `get_part` lists the available framew
    Use `read_serial` to check the example output on UART0.
 4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`.
 
-The server uses ESP-IDF 5.5.5 and builds `.c` and `.cpp` files in `main/` and its subfolders.
-Headers can use `.h` or `.hpp`. The server generates CMake files and manages SDK settings.
-Custom components, partition tables, Arduino libraries and `data/` images are outside this build.
+The server uses ESP-IDF 5.5.5. Without CMake files it builds every `.c` and `.cpp` file of `main/` and
+its subfolders and generates the CMake files itself.
+
+A project can bring its own files, written with `write_file` under their usual paths:
+
+- `CMakeLists.txt` with `project()`, `EXTRA_COMPONENT_DIRS`, `COMPONENTS` and `PROJECT_VER`;
+- `main/CMakeLists.txt` and `components/<name>/CMakeLists.txt` with `idf_component_register`,
+  `target_compile_definitions` and `target_compile_options`;
+- `sdkconfig.defaults` with options of the published list, such as `CONFIG_FREERTOS_HZ`;
+- files for `EMBED_FILES`, binary ones with `encoding: "base64"`.
+
+The server never runs a CMake file of the project. It reads the supported declarations and writes CMake
+files of its own, so not every CMake project builds. What the board or the builder decides (the chip,
+the toolchain, the flash size, the partition table) is replaced with a warning, and the build goes on.
+A command that cannot be left out safely, such as `if()` around sources, `execute_process` or
+`file(GLOB)`, is an error and no build starts.
+
+Call `check_cmake` and `check_sdkconfig` after a change of these files, and `get_build_overrides` to see
+what is replaced. For example, `set(IDF_TARGET esp32)` on an ESP32-C3 board gives:
+
+```json
+{
+  "severity": "warning",
+  "code": "env.target",
+  "reason": "board",
+  "file": "CMakeLists.txt",
+  "line": 4,
+  "column": 16,
+  "endLine": 4,
+  "endColumn": 21,
+  "option": "IDF_TARGET",
+  "requested": "esp32",
+  "effective": "esp32c3"
+}
+```
+
+These four tools only read: no file changes and no build starts. When several boards are built with
+ESP-IDF, name one in `board`. `idf_component.yml` dependencies, custom partition tables, Kconfig files,
+Arduino libraries and `data/` images are outside this build.
 
 ### Firmware file
 
