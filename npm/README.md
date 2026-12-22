@@ -82,6 +82,11 @@ supported. `check_cmake` and `check_sdkconfig` name problems by file and line, `
 the resulting configuration, and `get_build_overrides` explains what the board or the builder replaces,
 for example another `IDF_TARGET`. These tools only read.
 
+`search_components`, `list_components`, `install_component`, `update_components` and `remove_component`
+manage the components of `idf_component.yml`: from the ESP Component Registry, from public GitHub
+repositories and from folders of the project. With `preview: true` the agent shows a change before it makes
+exactly that one. A commit of GitHub new to the build server needs a signed-in person.
+
 A previously uploaded firmware file runs until `remove_firmware`. Switching back to `arduino`
 keeps your source files.
 

@@ -228,6 +228,11 @@ Code:
 | `check_sdkconfig` | The same for `sdkconfig.defaults` and for the `Kconfig` and `Kconfig.projbuild` files of the project: the lines that are applied, the options the project declares with the value each one is expected to end up with, and a file the build does not read as a whole, with the rename or move that fixes it | `board`, `offset` |
 | `get_build_config` | The configuration an ESP-IDF board is built with: options, components, sources and the files the builder writes (the text of one with `file`); `state` is `forecast`, or `confirmed` by the last build of exactly these files | `board`, `offset`, `file` |
 | `get_build_overrides` | What the build does otherwise than the project files say, and why; and what Jumperly decides for every project | `board`, `offset` |
+| `search_components` | Searches the ESP Component Registry for the chip of an ESP-IDF board; with `name` every version of one component: which fit the board and why not, what each needs, `verified` where Jumperly has checked a build | `query`, `page`, `anyChip`, `name`, `offset`, `board` |
+| `list_components` | The graph of the components of an ESP-IDF board: what its manifests ask for, what `dependencies.lock` pins, where each comes from and who needs it; reads the files, no network | `board`, `offset` |
+| `install_component` | Adds a component to `idf_component.yml` or changes its version or source: the registry, a folder of a public GitHub repository or a folder of the project. The manifest and `dependencies.lock` change together, one undo step; `preview: true` only shows the change, `seen` makes exactly the one that was shown | `name`, `version`, `github` (`url`, `path`, `ref`), `folder`, `fromRegistry`, `manifest`, `preview`, `seen`, `board` |
+| `update_components` | Moves the pins to the newest versions the manifests let in, and repositories to where their branch is now; `missingOnly` picks only what has no version yet | `names`, `missingOnly`, `preview`, `seen`, `board` |
+| `remove_component` | Takes a component out of its manifest with what only it needed | `name`, `manifest`, `preview`, `seen`, `board` |
 | `search_packages` | Searches the official MicroPython index (mip); with `name` the versions and files of one package, with `installed: true` what the board has | `query`, `offset`, `name`, `version`, `installed`, `board` |
 | `install_package` | Installs a package with its dependencies into `lib/` of a MicroPython board, or changes its version; one undo step. A file in the way changes nothing: `conflicts` lists it, `decisions` answers | `name`, `version`, `board`, `decisions` |
 | `remove_package` | Removes an installed package and the dependencies only it needed; files changed by hand stay | `name`, `board` |
@@ -341,12 +346,52 @@ place of its declaration, `expected` and, after a build of the same files, `actu
 solver of ESP-IDF, checks the archives and builds without a network. The first build writes
 `dependencies.lock` into the project, and later builds keep its versions. `check_cmake` reads the
 manifests and the lock, `get_build_config` lists the packages with their versions. A missing package, a
-version conflict or a package for another chip is known after a build only and is in `get_status`. Git,
-`path` and other registries are not supported.
+version conflict or a package for another chip is known after a build or a change by the tools below: it is
+in `get_status` or in the refusal.
 
-These four tools only read: no file changes and no build starts. When several boards are built with
+`check_cmake`, `check_sdkconfig`, `get_build_config` and `get_build_overrides` only read: no file changes
+and no build starts. When several boards are built with
 ESP-IDF, name one in `board`. Custom partition tables, Arduino libraries
 and `data/` images are outside this build.
+
+### Components of an ESP-IDF board
+
+The component tools do what the **Components** panel of the editor does, with the rights of the person in
+the tab. A usual course:
+
+1. `search_components` with `{"query":"led strip"}`, then with `{"name":"espressif/led_strip"}` for the
+   versions. `newest` is the newest one that fits the chip and the ESP-IDF of the board.
+2. `install_component` with `{"name":"espressif/led_strip","preview":true}`. Nothing changes; the answer has
+   the new text of the manifest, `changes` and `seen`:
+
+   ```json
+   {
+     "done": false,
+     "seen": "6f1c...",
+     "changes": [{ "name": "espressif/led_strip", "to": "3.1.1" }],
+     "files": ["dependencies.lock", "main/idf_component.yml"]
+   }
+   ```
+
+3. When the person agrees, the same call with `seen` instead of `preview`. The agreement holds for this
+   call on this board of the open project. If it is another board, project or call, or the files or the
+   versions have changed since, nothing is written and the answer is a new preview with `changed: true`. Without
+   `preview` and `seen` the change is made at once; the person can undo it in one step.
+4. `list_components` shows the graph, `run_simulation` builds and runs it.
+
+A component of a public GitHub repository: `{"github":{"url":"https://github.com/<owner>/<repo>","path":
+"<folder>","ref":"<branch, tag or commit>"}}`, or a link to the folder as `url`. `dependencies.lock` keeps the
+commit; a branch that moves on changes nothing until `update_components`. A commit the build server has not
+taken yet needs a person signed in in the tab, a guest is refused with the reason. Other hosts, private
+repositories and submodules are not supported.
+
+A folder of the project outside `components/` is added with `folder`. Folders in `components/` take part by
+themselves and replace a component of the same name.
+
+A change is refused in a project opened read-only and while a simulation is under way. If the project
+changes while the versions are being picked, the call fails and nothing is written. A failure leaves the
+project as it was, except that `remove_component` does not wait for a build server that is away: the next
+build picks the versions of the rest.
 
 ### Firmware file
 
