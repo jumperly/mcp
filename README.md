@@ -274,7 +274,13 @@ On ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, `get_part` lists the available framew
    Use `read_serial` to check the example output on UART0.
 4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`.
 
-The server uses ESP-IDF 5.5.5. Without CMake files it builds every `.c` and `.cpp` file of `main/` and
+The server has ESP-IDF 5.5.5 and 6.1.1. `set_framework` with `"idfVersion":"6.1.1"` chooses the version of
+one board; without it the last choice of the board stays, at first 5.5.5. Boards of one circuit may use
+different versions: a board that shared its files with a board of another ESP-IDF gets a copy of them, named
+in `splitFrom`. `get_status` and `get_circuit` show the version, `get_build_config` also the one the last build
+used, and `check_cmake`, `check_sdkconfig` and `list_components` answer for the chosen one. If the build
+server does not have that version now, `buildServer` in the answer says so, and no other version takes its
+place. Without CMake files the server builds every `.c` and `.cpp` file of `main/` and
 its subfolders and generates the CMake files itself.
 
 A project can bring its own files, written with `write_file` under their usual paths:
@@ -400,9 +406,9 @@ build picks the versions of the rest.
 | `load_firmware` | Loads a ready firmware file from the disk of the computer the bridge runs on into a board, as **Upload firmware** of the board's menu does: `.bin` (the application or the whole flash), `.elf` or `.uf2` for an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 board (a file with the application only gets the bootloader and the partition table of the board's `partitionScheme` attribute and module at every run, as an upload from the Arduino IDE does; a whole-flash file runs with its own), `.hex` or `.elf` for an Arduino or ATtiny (AVR) board, `.uf2`, `.elf` or `.bin` for a Raspberry Pi Pico board; at most 32 MiB; from then on `run_simulation` runs this file on the board without building its code, and the code files stay; not while a simulation is under way; needs version 0.2.0 or later of this package | `path` (absolute; a leading `~` is the home directory), `board` |
 | `remove_firmware` | Takes the loaded firmware file off a board: `run_simulation` builds the code of the board again | `board` |
 
-The file may come from any toolchain: an ESP-IDF 5.5 build for ESP32, ESP32-S3, ESP32-C3 or ESP32-C6
-runs as an Arduino one does (the application `.bin`, the whole flash of `idf.py merge-bin`, or the
-`.elf`).
+The file may come from any toolchain: an ESP-IDF 5.5 or 6.1 build for ESP32, ESP32-S3, ESP32-C3 or
+ESP32-C6 runs as an Arduino one does (the application `.bin`, the whole flash of `idf.py merge-bin`,
+or the `.elf`). Bluetooth of an ESP32-C6 needs a 5.5 build.
 
 Simulation:
 
