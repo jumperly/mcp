@@ -410,19 +410,23 @@ build picks the versions of the rest.
 ### Build Rust from source
 
 Rust is offered for the boards whose Rust firmware was built by the server and run in the simulator:
-ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini, Seeed Studio XIAO ESP32C3 and XIAO
-ESP32C6. For them `get_part` lists `rust` under `board.build.frameworks`, with the versions (stable
-Rust 1.100.1, esp-hal 1.3.0), the target, the port the example prints to and the LED it blinks.
+NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
+ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
+ESP32C6 (ESP32-C6). For them `get_part` lists `rust` under `board.build.frameworks`, with esp-hal
+1.3.0, the compiler, the target, the port the example prints to and the LED it blinks. ESP32-C3 and
+ESP32-C6 are built by stable Rust 1.100.1. ESP32 and ESP32-S3 have the Xtensa architecture, which
+stable Rust does not: Espressif's build of the compiler is used, Rust 1.100.0, and `espRust` names
+its release, 1.100.0.0.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
    without a Rust project gets a working example, `Cargo.toml` and `src/main.rs`, in one undo step;
    an existing project is kept as it is. `buildServer` in the answer says when the server cannot
-   build Rust now.
+   build Rust for this board now: the two compilers are installed and turned off separately.
 2. Edit `Cargo.toml`, `src/main.rs` and your own `.rs` modules with `write_file`. `check_cargo`
    checks the project without a build and lists the crates a project may use.
-3. Call `run_simulation`. The first build takes up to a minute, an unchanged project comes from the
-   cache, and the limit is 300 seconds plus queue time. Poll `get_status` while the status is
-   `building`.
+3. Call `run_simulation`. A build takes from half a minute to a few minutes, longer for ESP32 and
+   ESP32-S3; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
+   time. Poll `get_status` while the status is `building`.
 4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
    `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
@@ -430,7 +434,7 @@ Rust 1.100.1, esp-hal 1.3.0), the target, the port the example prints to and the
 
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
-feature (`esp32c3`, `esp32c6`) follows the board, and another one is replaced with a warning. Code of
+feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`) follows the board, and another one is replaced with a warning. Code of
 the project is never run during a build, so `build.rs`, procedural macros of the project,
 `[workspace]`, `[patch]`, own `[features]`, target-specific dependencies and `git`, `path` or
 registry sources are not supported. `check_cargo` and `run_simulation` name the file, line, column
