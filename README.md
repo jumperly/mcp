@@ -355,6 +355,11 @@ manifests and the lock, `get_build_config` lists the packages with their version
 version conflict or a package for another chip is known after a build or a change by the tools below: it is
 in `get_status` or in the refusal.
 
+The options a package declares in its own Kconfig are set in `sdkconfig.defaults` beside those of ESP-IDF, for
+example `CONFIG_LV_FONT_MONTSERRAT_20=y` for `lvgl/lvgl`. Before a build `check_sdkconfig` does not know them
+and says so with a warning. The build applies them and settles these warnings, or names the line that does not
+fit.
+
 `check_cmake`, `check_sdkconfig`, `get_build_config` and `get_build_overrides` only read: no file changes
 and no build starts. When several boards are built with
 ESP-IDF, name one in `board`. Custom partition tables, Arduino libraries
