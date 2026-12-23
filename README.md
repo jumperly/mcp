@@ -271,6 +271,8 @@ On ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, `get_part` lists the available framew
    For C++, use `extern "C" void app_main()` and keep only one definition across all source files.
 3. Call `run_simulation`. A loaded firmware file takes precedence until `remove_firmware`.
    While the status is `building`, poll `get_status`. The build timeout is 300 seconds plus queue time.
+   A project with `lvgl/lvgl` of the ESP Component Registry in a version that `search_components` marks
+   `verified` has 600 seconds, also when `espressif/esp_lvgl_port` brings it in.
    Use `read_serial` to check the example output on UART0.
 4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`.
 
