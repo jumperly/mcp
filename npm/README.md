@@ -3,7 +3,7 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another
 MCP client) work in the Jumperly editor open in your browser: find parts, place and wire them, write
-Arduino, ESP-IDF or MicroPython code, load a ready firmware file, build and run the simulation,
+Arduino, ESP-IDF, Rust or MicroPython code, load a ready firmware file, build and run the simulation,
 pause and resume it (also for a set device time), read the Serial output, press buttons and take a
 picture of a display's screen. The tools run in the editor tab, so you watch the circuit appear on
 the canvas and can step in at any time; every change the agent makes to the circuit is a step you
@@ -89,6 +89,19 @@ exactly that one. A commit of GitHub new to the build server needs a signed-in p
 
 A previously uploaded firmware file runs until `remove_firmware`. Switching back to `arduino`
 keeps your source files.
+
+## Rust
+
+Ask the agent to build a Rust project for an ESP32-C3 or ESP32-C6 board: ESP32-C3-DevKitM-1,
+ESP32-C3-DevKitC-02, ESP32-C3 Super Mini, XIAO ESP32C3 or XIAO ESP32C6. It selects `rust` with
+`set_framework` and gets a working Cargo project, edits `Cargo.toml` and the `.rs` files with
+`write_file`, calls `run_simulation` and reads the output with `read_serial`. No local toolchain is
+required: the server builds with stable Rust 1.100.1 and esp-hal 1.3.0.
+
+The project is `no_std`. The build has no network, so the dependencies are crates of a fixed list in
+pinned versions. `check_cargo` lists them and checks the project without a build, naming a problem
+by file, line and column. `build.rs`, procedural macros of the project, workspaces and `git` or
+`path` dependencies are not supported. Wi-Fi and Bluetooth are not available from Rust.
 
 ## Security
 

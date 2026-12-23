@@ -5,7 +5,7 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
 client) work in the Jumperly editor open in your browser: find parts, place and wire them, write an
-Arduino sketch, ESP-IDF project or MicroPython program, load a ready firmware file, build and run the simulation, pause
+Arduino sketch, ESP-IDF project, Rust project or MicroPython program, load a ready firmware file, build and run the simulation, pause
 and resume it (also for a set device time), read the Serial output, press buttons and take a picture
 of a display's screen. The tools run in the editor tab, so you watch the circuit appear on the canvas
 and can step in at any time; every change the agent makes to the circuit is a step you can undo.
@@ -218,12 +218,13 @@ Code:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `set_framework` | Select the framework for one board. Switching keeps source files. | `framework` (`arduino`, `esp-idf`, `micropython` or `pico-sdk` where supported), `board` |
+| `set_framework` | Select the framework for one board. Switching keeps source files. | `framework` (`arduino`, `esp-idf`, `micropython`, `rust` or `pico-sdk` where supported), `board` |
 | `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a source no component builds for ESP-IDF and every file except `.py` for MicroPython; `binary` marks a binary file of an ESP-IDF project. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
 | `read_file` | The text of a file; a binary file of an ESP-IDF project as base64 (`encoding: "base64"`); with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
-| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; ESP-IDF takes the whole project: `CMakeLists.txt` in the root, `main/` and `components/`, `sdkconfig.defaults`, sources, headers and embedded files, a binary one with `encoding: "base64"`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
+| `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; a Rust board takes `Cargo.toml`, `esp-config.toml` and `.rs` files; ESP-IDF takes the whole project: `CMakeLists.txt` in the root, `main/` and `components/`, `sdkconfig.defaults`, sources, headers and embedded files, a binary one with `encoding: "base64"`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
 | `check_python` | Checks the syntax of every `.py` file of a MicroPython board with the compiler of MicroPython 1.29.0; nothing runs; `errors` has the file, the line and the message, one per file at most | `board` |
+| `check_cargo` | Checks the Cargo project of a Rust board without a build: errors and warnings with a stable code, the reason, the file, line and column, the requested and the effective value; the plan of the build (package, binary, dependencies with their features, profile, `[env]`), `console` (the port the output goes to) and `allowedCrates`; `canBuild` | `board`, `offset` |
 | `check_cmake` | Checks the `CMakeLists.txt` files of an ESP-IDF board: errors and warnings with a stable code, the reason, the exact place, the requested and the effective value; `canBuild` | `board`, `offset` |
 | `check_sdkconfig` | The same for `sdkconfig.defaults` and for the `Kconfig` and `Kconfig.projbuild` files of the project: the lines that are applied, the options the project declares with the value each one is expected to end up with, and a file the build does not read as a whole, with the rename or move that fixes it | `board`, `offset` |
 | `get_build_config` | The configuration an ESP-IDF board is built with: options, components, sources and the files the builder writes (the text of one with `file`); `state` is `forecast`, or `confirmed` by the last build of exactly these files | `board`, `offset`, `file` |
@@ -405,6 +406,40 @@ A change is refused in a project opened read-only and while a simulation is unde
 changes while the versions are being picked, the call fails and nothing is written. A failure leaves the
 project as it was, except that `remove_component` does not wait for a build server that is away: the next
 build picks the versions of the rest.
+
+### Build Rust from source
+
+Rust is offered for the boards whose Rust firmware was built by the server and run in the simulator:
+ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini, Seeed Studio XIAO ESP32C3 and XIAO
+ESP32C6. For them `get_part` lists `rust` under `board.build.frameworks`, with the versions (stable
+Rust 1.100.1, esp-hal 1.3.0), the target, the port the example prints to and the LED it blinks.
+
+1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
+   without a Rust project gets a working example, `Cargo.toml` and `src/main.rs`, in one undo step;
+   an existing project is kept as it is. `buildServer` in the answer says when the server cannot
+   build Rust now.
+2. Edit `Cargo.toml`, `src/main.rs` and your own `.rs` modules with `write_file`. `check_cargo`
+   checks the project without a build and lists the crates a project may use.
+3. Call `run_simulation`. The first build takes up to a minute, an unchanged project comes from the
+   cache, and the limit is 300 seconds plus queue time. Poll `get_status` while the status is
+   `building`.
+4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
+   `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`.
+5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
+   files of both stay in the set, and each build takes its own.
+
+The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
+takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
+feature (`esp32c3`, `esp32c6`) follows the board, and another one is replaced with a warning. Code of
+the project is never run during a build, so `build.rs`, procedural macros of the project,
+`[workspace]`, `[patch]`, own `[features]`, target-specific dependencies and `git`, `path` or
+registry sources are not supported. `check_cargo` and `run_simulation` name the file, line, column
+and a stable code, and an error stops the build before it starts. `debug`, `incremental`, `panic` and
+`strip` of `[profile.release]` are set by the builder: the warning has the requested and the
+effective value. `esp-config.toml` in the root holds `[env]` with `ESP_LOG` and the
+`ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. Compiler errors come in
+`build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
+and the build has no LittleFS image.
 
 ### Firmware file
 
