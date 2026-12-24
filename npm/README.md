@@ -92,8 +92,8 @@ keeps your source files.
 
 ## Pico SDK from source
 
-Ask the agent to build a C or C++ program for the Pico SDK 2.1.1 on Raspberry Pi Pico, Pico 2 or Pico
-2 W. It selects `pico-sdk` with `set_framework` and gets `main.c` with a working example, edits the
+Ask the agent to build a C or C++ program for the Pico SDK 2.1.1 on Raspberry Pi Pico, Pico W, Pico 2 or
+Pico 2 W. It selects `pico-sdk` with `set_framework` and gets `main.c` with a working example, edits the
 `.c`, `.cpp` and `.h` files of the project root with `write_file`, calls `run_simulation` and reads
 what `printf` sends over USB with `read_serial`. `get_part` lists the SDK libraries the build links.
 There is no network and no lwIP. The Arduino sketch stays in the project for the way back.
@@ -102,8 +102,8 @@ There is no network and no lwIP. The Arduino sketch stays in the project for the
 
 Ask the agent to build a Rust project for one of these boards: NodeMCU-32S (ESP32),
 ESP32-S3-DevKitC-1, YD-ESP32-S3 or XIAO ESP32S3 (ESP32-S3), ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02,
-ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico (RP2040),
-Pico 2 or Pico 2 W (RP2350). It selects `rust` with `set_framework` and gets a working Cargo project,
+ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico or Pico W
+(RP2040), Pico 2 or Pico 2 W (RP2350). It selects `rust` with `set_framework` and gets a working Cargo project,
 edits `Cargo.toml` and the `.rs` files with `write_file`, calls `run_simulation` and reads the output with
 `read_serial`. No local toolchain is required. The ESP32 boards are built on esp-hal 1.3.0: with
 stable Rust 1.100.1 for ESP32-C3 and ESP32-C6, and with Espressif's build of Rust 1.100.0 (esp-rs

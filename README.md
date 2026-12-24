@@ -412,7 +412,7 @@ build picks the versions of the rest.
 Rust is offered for the boards whose Rust firmware was built by the server and run in the simulator:
 NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
 ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
-ESP32C6 (ESP32-C6), Raspberry Pi Pico (RP2040), Pico 2 and Pico 2 W (RP2350). For them `get_part` lists `rust`
+ESP32C6 (ESP32-C6), Raspberry Pi Pico and Pico W (RP2040), Pico 2 and Pico 2 W (RP2350). For them `get_part` lists `rust`
 under `board.build.frameworks`, with `hal`, the crate that drives the chip, the compiler, the target, the
 port the example prints to and the LED it blinks. `hal` is `esp-hal 1.3.0` for the ESP32 boards and
 `embassy-rp 0.10.0` for the Pico boards, whose projects may be on Embassy or on the blocking HAL of the
@@ -447,15 +447,14 @@ and a stable code, and an error stops the build before it starts. `debug`, `incr
 `strip` of `[profile.release]` are set by the builder: the warning has the requested and the
 effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]` with `ESP_LOG` and the
 `ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico and the Pico 2 is on GPIO25:
-`read_state` has it as `led25`. That of the Pico 2 W is on its CYW43439 radio chip, not on a pin of the
-RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as `ledWl0`. Compiler
-errors come in
-`build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
+`read_state` has it as `led25`. That of the Pico W and the Pico 2 W is on their CYW43439 radio chip, not on
+a pin of the RP2040 or the RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as
+`ledWl0`. Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
 
 ### Build a Pico SDK program from source
 
-A Raspberry Pi Pico, Pico 2 or Pico 2 W takes a C or C++ program for the Pico SDK 2.1.1.
+A Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W takes a C or C++ program for the Pico SDK 2.1.1.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"pico-sdk"}`. A set
    of files without a program for the SDK gets `main.c` with a working example: the LED of the board
