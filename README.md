@@ -412,11 +412,11 @@ build picks the versions of the rest.
 Rust is offered for the boards whose Rust firmware was built by the server and run in the simulator:
 NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
 ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
-ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 W (RP2350). For them `get_part` lists `rust` under
+ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 and Pico 2 W (RP2350). For them `get_part` lists `rust` under
 `board.build.frameworks`, with `hal`, the crate that drives the chip, the compiler, the target, the
 port the example prints to and the LED it blinks. `hal` is `esp-hal 1.3.0` for the ESP32 boards and
-`embassy-rp 0.10.0` for the Pico 2 W, whose projects may be on Embassy or on rp235x-hal. ESP32-C3,
-ESP32-C6 and the Arm Cortex-M33 cores of the Pico 2 W are built by stable Rust 1.100.1. ESP32 and
+`embassy-rp 0.10.0` for the Pico boards, whose projects may be on Embassy or on rp235x-hal. ESP32-C3,
+ESP32-C6 and the Arm Cortex-M33 cores of the Pico boards are built by stable Rust 1.100.1. ESP32 and
 ESP32-S3 have the Xtensa architecture, which stable Rust does not: Espressif's build of the compiler
 is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0.
 
@@ -430,7 +430,7 @@ is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0.
    ESP32-S3; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
    time. Poll `get_status` while the status is `building`.
 4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
-   `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`. On the Pico 2 W it is the USB device
+   `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`. On a Pico board it is the USB device
    the program makes, as the example does with `embassy-usb-logger`, and UART0 without one.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
    files of both stay in the set, and each build takes its own.
@@ -438,16 +438,17 @@ is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0.
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
 feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `rp235xa`) follows the board, and another one is replaced with a warning.
-A crate of another family, such as `esp-hal` on the Pico 2 W, is an error (`dependency.board`). Code of
+A crate of another family, such as `esp-hal` on the Pico 2, is an error (`dependency.board`). Code of
 the project is never run during a build, so `build.rs`, procedural macros of the project,
 `[workspace]`, `[patch]`, own `[features]`, target-specific dependencies and `git`, `path` or
 registry sources are not supported. `check_cargo` and `run_simulation` name the file, line, column
 and a stable code, and an error stops the build before it starts. `debug`, `incremental`, `panic` and
 `strip` of `[profile.release]` are set by the builder: the warning has the requested and the
 effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]` with `ESP_LOG` and the
-`ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico 2 W is on its CYW43439
-radio chip, not on a pin of the RP2350: a program lights it through the `cyw43` driver, and
-`read_state` has it as `ledWl0`. Compiler errors come in
+`ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico 2 is on GPIO25:
+`read_state` has it as `led25`. That of the Pico 2 W is on its CYW43439 radio chip, not on a pin of the
+RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as `ledWl0`. Compiler
+errors come in
 `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
 

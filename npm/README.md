@@ -102,13 +102,13 @@ There is no network and no lwIP. The Arduino sketch stays in the project for the
 
 Ask the agent to build a Rust project for one of these boards: NodeMCU-32S (ESP32),
 ESP32-S3-DevKitC-1, YD-ESP32-S3 or XIAO ESP32S3 (ESP32-S3), ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02,
-ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 W
-(RP2350). It selects `rust` with `set_framework` and gets a working Cargo project, edits `Cargo.toml`
+ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 or
+Pico 2 W (RP2350). It selects `rust` with `set_framework` and gets a working Cargo project, edits `Cargo.toml`
 and the `.rs` files with `write_file`, calls `run_simulation` and reads the output with
 `read_serial`. No local toolchain is required. The ESP32 boards are built on esp-hal 1.3.0: with
 stable Rust 1.100.1 for ESP32-C3 and ESP32-C6, and with Espressif's build of Rust 1.100.0 (esp-rs
-1.100.0.0) for ESP32 and ESP32-S3. The Pico 2 W is built with stable Rust 1.100.1 for its Arm
-Cortex-M33 cores, on embassy-rp 0.10.0 (Embassy) or rp235x-hal.
+1.100.0.0) for ESP32 and ESP32-S3. The Pico 2 and Pico 2 W are built with stable Rust 1.100.1 for
+their Arm Cortex-M33 cores, on embassy-rp 0.10.0 (Embassy) or rp235x-hal.
 
 The project is `no_std`. The build has no network, so the dependencies are crates of a fixed list in
 pinned versions. `check_cargo` lists them and checks the project without a build, naming a problem
