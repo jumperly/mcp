@@ -5,7 +5,7 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another MCP
 client) work in the Jumperly editor open in your browser: find parts, place and wire them, write an
-Arduino sketch, ESP-IDF project, Rust project or MicroPython program, load a ready firmware file, build and run the simulation, pause
+Arduino sketch, ESP-IDF project, Pico SDK program, Rust project or MicroPython program, load a ready firmware file, build and run the simulation, pause
 and resume it (also for a set device time), read the Serial output, press buttons and take a picture
 of a display's screen. The tools run in the editor tab, so you watch the circuit appear on the canvas
 and can step in at any time; every change the agent makes to the circuit is a step you can undo.
@@ -219,7 +219,7 @@ Code:
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
 | `set_framework` | Select the framework for one board. Switching keeps source files. | `framework` (`arduino`, `esp-idf`, `micropython`, `rust` or `pico-sdk` where supported), `board` |
-| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a source no component builds for ESP-IDF and every file except `.py` for MicroPython; `binary` marks a binary file of an ESP-IDF project. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`); a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
+| `list_files` | The files a board is built from, by path (`src/ui/menu.cpp`), with their sizes; whether the board has its own set of files; `notCompiled` marks a source no component builds for ESP-IDF and every file except `.py` for MicroPython; `binary` marks a binary file of an ESP-IDF project. On Arduino it marks a `.c` or `.cpp` file the build leaves out (outside the sketch root and `src/`, or a Pico SDK program beside the sketch); a board built with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB), without the sketch and `libraries.txt`; `dataFiles` counts the files of the board's `data/` folder; with `data: true` it lists that folder instead: paths, sizes, `binary` for a file kept as bytes, `littleFs` (the board packs it into a LittleFS image), `ownData`, `unusedProjectData` (files of the project's `data/` set no board takes) | `board`, `data` |
 | `read_file` | The text of a file; a binary file of an ESP-IDF project as base64 (`encoding: "base64"`); with `data: true` a file of the board's `data/` folder, as text or, with `encoding: "base64"`, as base64 (a binary file needs it) | `name`, `board`, `data`, `encoding` |
 | `write_file` | Creates or replaces a file: `sketch.ino` in the root and `.h`, `.hpp`, `.c`, `.cpp` files, or `.py` for MicroPython, by a path with up to 8 folders; a Rust board takes `Cargo.toml`, `esp-config.toml` and `.rs` files; ESP-IDF takes the whole project: `CMakeLists.txt` in the root, `main/` and `components/`, `sdkconfig.defaults`, sources, headers and embedded files, a binary one with `encoding: "base64"`. Arduino compiles the `.c` and `.cpp` files of the root and of `src/`, other folders suit headers; a PlatformIO project moves over with an empty `sketch.ino` and its `src/` as is; the answer has a `note` for a source the build leaves out; libraries go in `libraries.txt`, one per line; a set of files holds at most 512 KiB, 2 MiB when you are signed in to Jumperly; a board built natively with the Pico SDK takes only files of the sketch root for now (up to 32 files, 512 KiB); with `data: true` it writes a file of the `data/` folder of an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 (ESP-12F, ESP-01S; a name of up to 32 bytes in each part of the path, the limit of the ESP8266 core) board by its path inside `data/` (`web/index.html`), as text or as base64 (`encoding: "base64"`; text the editor would not keep byte for byte is kept as a binary file), while no simulation runs; with "Save between runs" on (the default) a run puts the files into the board's flash memory only while its file system partition was never used, otherwise the person loads them with "Load from data/" in the Inspector | `name`, `content`, `board`, `data`, `encoding` |
 | `delete_file` | Deletes a file (not `sketch.ino` or `libraries.txt`); a folder goes with its last file; with `data: true` a file of the board's `data/` folder | `name`, `board`, `data` |
@@ -241,10 +241,10 @@ Code:
 ### Run MicroPython from source
 
 Supported targets are ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F and ESP-01S), Raspberry
-Pi Pico (RP2040), Pico W and Pico 2 (RP2350). Check `get_part` for the available frameworks and for
-`wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards, ESP8266 and Pico W run
-without a network, and Bluetooth is not simulated for MicroPython. Jumperly automatically loads the bundled
-official firmware for each supported board, including ESP8266 and Pico W.
+Pi Pico (RP2040), Pico W, Pico 2 and Pico 2 W (RP2350). Check `get_part` for the available frameworks
+and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards, ESP8266, Pico W
+and Pico 2 W run without a network, and Bluetooth is not simulated for MicroPython. Jumperly
+automatically loads the bundled official firmware for each supported board.
 Stop the simulation before switching.
 
 1. Call `set_framework` with `{"board":"mcu1","framework":"micropython"}`, using the actual board id.
@@ -412,38 +412,61 @@ build picks the versions of the rest.
 Rust is offered for the boards whose Rust firmware was built by the server and run in the simulator:
 NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
 ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
-ESP32C6 (ESP32-C6). For them `get_part` lists `rust` under `board.build.frameworks`, with esp-hal
-1.3.0, the compiler, the target, the port the example prints to and the LED it blinks. ESP32-C3 and
-ESP32-C6 are built by stable Rust 1.100.1. ESP32 and ESP32-S3 have the Xtensa architecture, which
-stable Rust does not: Espressif's build of the compiler is used, Rust 1.100.0, and `espRust` names
-its release, 1.100.0.0.
+ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 W (RP2350). For them `get_part` lists `rust` under
+`board.build.frameworks`, with `hal`, the crate that drives the chip, the compiler, the target, the
+port the example prints to and the LED it blinks. `hal` is `esp-hal 1.3.0` for the ESP32 boards and
+`embassy-rp 0.10.0` for the Pico 2 W, whose projects may be on Embassy or on rp235x-hal. ESP32-C3,
+ESP32-C6 and the Arm Cortex-M33 cores of the Pico 2 W are built by stable Rust 1.100.1. ESP32 and
+ESP32-S3 have the Xtensa architecture, which stable Rust does not: Espressif's build of the compiler
+is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
-   without a Rust project gets a working example, `Cargo.toml` and `src/main.rs`, in one undo step;
-   an existing project is kept as it is. `buildServer` in the answer says when the server cannot
-   build Rust for this board now: the two compilers are installed and turned off separately.
+   without a Rust project gets a working example, `Cargo.toml` and the files of `src/`, in one undo
+   step; an existing project is kept as it is. `buildServer` in the answer says when the server cannot
+   build Rust for this board now: the compilers are installed and turned off separately.
 2. Edit `Cargo.toml`, `src/main.rs` and your own `.rs` modules with `write_file`. `check_cargo`
    checks the project without a build and lists the crates a project may use.
 3. Call `run_simulation`. A build takes from half a minute to a few minutes, longer for ESP32 and
    ESP32-S3; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
    time. Poll `get_status` while the status is `building`.
 4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
-   `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`.
+   `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`. On the Pico 2 W it is the USB device
+   the program makes, as the example does with `embassy-usb-logger`, and UART0 without one.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
    files of both stay in the set, and each build takes its own.
 
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
-feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`) follows the board, and another one is replaced with a warning. Code of
+feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `rp235xa`) follows the board, and another one is replaced with a warning.
+A crate of another family, such as `esp-hal` on the Pico 2 W, is an error (`dependency.board`). Code of
 the project is never run during a build, so `build.rs`, procedural macros of the project,
 `[workspace]`, `[patch]`, own `[features]`, target-specific dependencies and `git`, `path` or
 registry sources are not supported. `check_cargo` and `run_simulation` name the file, line, column
 and a stable code, and an error stops the build before it starts. `debug`, `incremental`, `panic` and
 `strip` of `[profile.release]` are set by the builder: the warning has the requested and the
-effective value. `esp-config.toml` in the root holds `[env]` with `ESP_LOG` and the
-`ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. Compiler errors come in
+effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]` with `ESP_LOG` and the
+`ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico 2 W is on its CYW43439
+radio chip, not on a pin of the RP2350: a program lights it through the `cyw43` driver, and
+`read_state` has it as `ledWl0`. Compiler errors come in
 `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
+
+### Build a Pico SDK program from source
+
+A Raspberry Pi Pico, Pico 2 or Pico 2 W takes a C or C++ program for the Pico SDK 2.1.1.
+
+1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"pico-sdk"}`. A set
+   of files without a program for the SDK gets `main.c` with a working example: the LED of the board
+   and a line in the Serial Monitor twice a second.
+2. Edit `main.c` and your own `.c`, `.cpp` and `.h` files of the root with `write_file`: up to 32 files,
+   512 KiB. `get_part` lists the SDK libraries of the board: the build links all of them, so a program
+   only needs the `#include`. The server has a CMake project of its own and takes none from you. There
+   is no lwIP and no Wi-Fi network.
+3. Call `run_simulation`, then `read_serial`: `printf` goes to USB CDC.
+4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The files
+   of both stay in the set. The sketch and `libraries.txt` are no part of a Pico SDK build, and a `.c`
+   or `.cpp` file of the root with its own `main()` is left out of the Arduino build beside a sketch:
+   `list_files` marks it with `notCompiled`.
 
 ### STM32 Blue Pill
 

@@ -3,7 +3,7 @@
 The MCP server of [Jumperly](https://jumperly.dev), a circuit editor and microcontroller simulator
 in the browser. It lets your AI agent (Claude Code, Claude Desktop, Cursor, VS Code, Codex or another
 MCP client) work in the Jumperly editor open in your browser: find parts, place and wire them, write
-Arduino, ESP-IDF, Rust or MicroPython code, load a ready firmware file, build and run the simulation,
+Arduino, ESP-IDF, Pico SDK, Rust or MicroPython code, load a ready firmware file, build and run the simulation,
 pause and resume it (also for a set device time), read the Serial output, press buttons and take a
 picture of a display's screen. The tools run in the editor tab, so you watch the circuit appear on
 the canvas and can step in at any time; every change the agent makes to the circuit is a step you
@@ -58,15 +58,15 @@ Everything except MCP (these commands' output, errors, the log) goes to stderr.
 ## MicroPython
 
 Ask the agent to run MicroPython 1.29.0 on ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F,
-ESP-01S), Raspberry Pi Pico, Pico W or Pico 2. It selects `micropython` with `set_framework`, edits `main.py` with `write_file`
+ESP-01S), Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W. It selects `micropython` with `set_framework`, edits `main.py` with `write_file`
 and calls `run_simulation`. Use `boot.py` for startup and `lib/` for modules. The agent can use
 `read_serial` and `send_serial` (with `lineEnding` set to `cr`) for the Python REPL.
 
 `check_python` checks the syntax without running anything. `search_packages`, `install_package` and
 `remove_package` manage packages of the official MicroPython index (mip) in `lib/`. PyPI, pip and
-`.mpy` files are not supported. Wi-Fi in MicroPython works on the ESP32 boards. ESP8266 and Pico W run
-without a network, and Bluetooth is not simulated for MicroPython. The simulator automatically loads
-the bundled firmware for each supported board, including ESP8266 and Pico W.
+`.mpy` files are not supported. Wi-Fi in MicroPython works on the ESP32 boards. ESP8266, Pico W and
+Pico 2 W run without a network, and Bluetooth is not simulated for MicroPython. The simulator
+automatically loads the bundled firmware for each supported board.
 
 ## ESP-IDF from source
 
@@ -90,15 +90,25 @@ exactly that one. A commit of GitHub new to the build server needs a signed-in p
 A previously uploaded firmware file runs until `remove_firmware`. Switching back to `arduino`
 keeps your source files.
 
+## Pico SDK from source
+
+Ask the agent to build a C or C++ program for the Pico SDK 2.1.1 on Raspberry Pi Pico, Pico 2 or Pico
+2 W. It selects `pico-sdk` with `set_framework` and gets `main.c` with a working example, edits the
+`.c`, `.cpp` and `.h` files of the project root with `write_file`, calls `run_simulation` and reads
+what `printf` sends over USB with `read_serial`. `get_part` lists the SDK libraries the build links.
+There is no network and no lwIP. The Arduino sketch stays in the project for the way back.
+
 ## Rust
 
 Ask the agent to build a Rust project for one of these boards: NodeMCU-32S (ESP32),
 ESP32-S3-DevKitC-1, YD-ESP32-S3 or XIAO ESP32S3 (ESP32-S3), ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02,
-ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6). It selects `rust` with
-`set_framework` and gets a working Cargo project, edits `Cargo.toml` and the `.rs` files with
-`write_file`, calls `run_simulation` and reads the output with `read_serial`. No local toolchain is
-required: the server builds with esp-hal 1.3.0 and stable Rust 1.100.1 for ESP32-C3 and ESP32-C6, and
-with Espressif's build of Rust 1.100.0 (esp-rs 1.100.0.0) for ESP32 and ESP32-S3.
+ESP32-C3 Super Mini or XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico 2 W
+(RP2350). It selects `rust` with `set_framework` and gets a working Cargo project, edits `Cargo.toml`
+and the `.rs` files with `write_file`, calls `run_simulation` and reads the output with
+`read_serial`. No local toolchain is required. The ESP32 boards are built on esp-hal 1.3.0: with
+stable Rust 1.100.1 for ESP32-C3 and ESP32-C6, and with Espressif's build of Rust 1.100.0 (esp-rs
+1.100.0.0) for ESP32 and ESP32-S3. The Pico 2 W is built with stable Rust 1.100.1 for its Arm
+Cortex-M33 cores, on embassy-rp 0.10.0 (Embassy) or rp235x-hal.
 
 The project is `no_std`. The build has no network, so the dependencies are crates of a fixed list in
 pinned versions. `check_cargo` lists them and checks the project without a build, naming a problem
