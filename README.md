@@ -445,11 +445,25 @@ effective value. `esp-config.toml` in the root holds `[env]` with `ESP_LOG` and 
 `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
 
+### STM32 Blue Pill
+
+`board-stm32-blue-pill-vcc-gnd-20160126` (STM32F103C8T6) runs Arduino sketches built with the
+STM32duino core 3.1.0. It takes no other framework.
+
+- `Serial` is USART1 on PA9 and PA10: port 0 of `read_serial` and `send_serial`. USART2 and USART3 are
+  ports 1 and 2, the USB serial port is port 3.
+- The USB of the board is a choice of the build, the attribute `usbMode` (`update_part`, before a run):
+  `none` (default), `cdc` (`Serial` goes to USB) or `hid` (`Keyboard` and `Mouse`). The firmware then
+  uses TinyUSB instead of the USB library of the core.
+- `operate_part` presses `reset` and moves `boot0-jumper` and `boot1-jumper`.
+
+`get_part` returns the support table of the chip: what works in full, in part or not at all.
+
 ### Firmware file
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `load_firmware` | Loads a ready firmware file from the disk of the computer the bridge runs on into a board, as **Upload firmware** of the board's menu does: `.bin` (the application or the whole flash), `.elf` or `.uf2` for an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 board (a file with the application only gets the bootloader and the partition table of the board's `partitionScheme` attribute and module at every run, as an upload from the Arduino IDE does; a whole-flash file runs with its own), `.hex` or `.elf` for an Arduino or ATtiny (AVR) board, `.uf2`, `.elf` or `.bin` for a Raspberry Pi Pico board; at most 32 MiB; from then on `run_simulation` runs this file on the board without building its code, and the code files stay; not while a simulation is under way; needs version 0.2.0 or later of this package | `path` (absolute; a leading `~` is the home directory), `board` |
+| `load_firmware` | Loads a ready firmware file from the disk of the computer the bridge runs on into a board, as **Upload firmware** of the board's menu does: `.bin` (the application or the whole flash), `.elf` or `.uf2` for an ESP32, ESP32-S3, ESP32-C3, ESP32-C6 or ESP8266 board (a file with the application only gets the bootloader and the partition table of the board's `partitionScheme` attribute and module at every run, as an upload from the Arduino IDE does; a whole-flash file runs with its own), `.hex` or `.elf` for an Arduino or ATtiny (AVR) board, `.uf2`, `.elf` or `.bin` for a Raspberry Pi Pico board, `.elf`, `.bin` or `.hex` for an STM32 board; at most 32 MiB; from then on `run_simulation` runs this file on the board without building its code, and the code files stay; not while a simulation is under way; needs version 0.2.0 or later of this package | `path` (absolute; a leading `~` is the home directory), `board` |
 | `remove_firmware` | Takes the loaded firmware file off a board: `run_simulation` builds the code of the board again | `board` |
 
 The file may come from any toolchain: an ESP-IDF 5.5 or 6.1 build for ESP32, ESP32-S3, ESP32-C3 or
