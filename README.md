@@ -413,19 +413,20 @@ Rust is offered for the boards whose Rust firmware was built by the server and r
 NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
 ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
 ESP32C6 (ESP32-C6), Raspberry Pi Pico and Pico W (RP2040), Pico 2 and Pico 2 W (RP2350), Arduino UNO
-and Nano (ATmega328P), Arduino Mega 2560 (ATmega2560), Arduino Leonardo (ATmega32U4). For them `get_part`
+and Nano (ATmega328P), Arduino Mega 2560 (ATmega2560), Arduino Leonardo (ATmega32U4), and the bare chip
+ATtiny85. For them `get_part`
 lists `rust` under `board.build.frameworks`, with `hal`, the crate that drives the chip, the compiler, the
 target, the port the example prints to and the LED it blinks. `hal` is
 `esp-hal 1.3.0` for the ESP32 boards, `embassy-rp 0.10.0` for the Pico boards, whose projects may be on
-Embassy or on the blocking HAL of the chip, rp2040-hal or rp235x-hal, and `arduino-hal 0.1.0` for the
-Arduino boards. ESP32-C3, ESP32-C6 and the Arm cores of the Pico boards, Cortex-M0+ of the
+Embassy or on the blocking HAL of the chip, rp2040-hal or rp235x-hal, `arduino-hal 0.1.0` for the
+Arduino boards and `attiny-hal 0.1.0` for the ATtiny85. ESP32-C3, ESP32-C6 and the Arm cores of the Pico boards, Cortex-M0+ of the
 RP2040 and Cortex-M33 of the RP2350, are built by stable Rust 1.100.1. ESP32 and
 ESP32-S3 have the Xtensa architecture, which stable Rust does not: Espressif's build of the compiler
-is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The Arduino boards are built by a
+is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The AVR chips are built by a
 nightly release, because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day,
 2026-10-31. `memoryBytes` has the flash and the RAM a program may take: 32256 and 2048 bytes on the UNO, 30720 and
 2048 on the Nano, where the bootloader has more of the flash, 253952 and 8192 on the Mega 2560, 28672 and 2560
-on the Leonardo.
+on the Leonardo, 8192 and 512 on the ATtiny85, which has no bootloader.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
    without a Rust project gets a working example, `Cargo.toml` and the files of `src/`, in one undo
@@ -434,28 +435,29 @@ on the Leonardo.
 2. Edit `Cargo.toml`, `src/main.rs` and your own `.rs` modules with `write_file`. `check_cargo`
    checks the project without a build and lists the crates a project may use.
 3. Call `run_simulation`. A build takes from half a minute to a few minutes, longer for ESP32 and
-   ESP32-S3, and seconds for the Arduino boards; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
+   ESP32-S3, and seconds for the AVR chips; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
    time. Poll `get_status` while the status is `building`.
 4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
    `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`. On a Pico board it is the USB device
    the program makes, as the example does with `embassy-usb-logger`, and UART0 without one. On the Arduino
    UNO, Nano and Mega 2560 it is UART0, which `arduino_hal::default_serial!` opens. On the Leonardo the
    macro opens USART1 on D0 and D1, port 1: the USB socket goes into the chip itself, where a sketch prints
-   (port 3), and no crate of the list serves it.
+   (port 3), and no crate of the list serves it. The ATtiny85 has no UART: the program makes one on PB0
+   (`src/serial.rs` of the example), where the Serial Monitor listens as a USB-UART adapter, port 0.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
    files of both stay in the set, and each build takes its own.
 
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
-feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `rp2040`, `rp235xa`, `atmega328p`, `atmega2560`, `atmega32u4`)
-and the board feature of `arduino-hal` (`arduino-uno`, `arduino-nano`, `arduino-mega2560`, `arduino-leonardo`) follow
-the board, and another one is replaced with a warning.
+feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `rp2040`, `rp235xa`, `atmega328p`, `atmega2560`, `atmega32u4`,
+`attiny85`) and the board feature of `arduino-hal` (`arduino-uno`, `arduino-nano`, `arduino-mega2560`,
+`arduino-leonardo`, and `trinket` for the ATtiny85) follow the board, and another one is replaced with a warning.
 A crate of another family, such as `esp-hal` on the Pico 2, is an error (`dependency.board`). Code of
 the project is never run during a build, so `build.rs`, procedural macros of the project,
 `[workspace]`, `[patch]`, own `[features]`, target-specific dependencies and `git`, `path` or
-registry sources are not supported. The one exception is avr-hal, which has no releases: `arduino-hal` and
-`atmega-hal` stand in the manifest with the `git` and `rev` of `allowedCrates`, the commit the server has,
-and any other address is an error (`dependency.git`). `check_cargo` and `run_simulation` name the file, line, column
+registry sources are not supported. The one exception is avr-hal, which has no releases: `arduino-hal`,
+`atmega-hal` and `attiny-hal` stand in the manifest with the `git` and `rev` of `allowedCrates`, the commit the
+server has, and any other address is an error (`dependency.git`). `check_cargo` and `run_simulation` name the file, line, column
 and a stable code, and an error stops the build before it starts. `debug`, `incremental`, `panic` and
 `strip` of `[profile.release]` are set by the builder: the warning has the requested and the
 effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]` with `ESP_LOG` and the
@@ -464,7 +466,21 @@ effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]`
 a pin of the RP2040 or the RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as
 `ledWl0`. The LED of the Arduino boards is on D13, in `read_state` as `led`. A program larger than the
 memory of the board ends with an error that has its size and the limit. `avr-progmem` reads the first 64 KB of
-the flash alone: on the Mega 2560 keep the constants it reads below 64 KB in total, the code may take the rest. Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
+the flash alone: on the Mega 2560 keep the constants it reads below 64 KB in total, the code may take the rest.
+
+The ATtiny85 is a chip without a board: wire a supply to `VCC` and `GND` and, for the example, an LED through
+a resistor from `PB1` to `GND`. Two settings of the project matter to its program:
+
+- The clock, the attribute `cpuMhz` of the part (`add_part`, `update_part` before a run): 1, 8 or 16. The
+  example is written for the clock the chip has at that moment, and a program names it by a type of
+  `attiny_hal::clock`, `MHz1`, `MHz8` or `MHz16`. A program that names another one runs as many times faster or
+  slower, and the warning `source.clock` says so. A sketch is built for the clock by itself.
+- The speed of the Serial Monitor, `baud` of `run_simulation`: one for the project, 115200 by default. The example
+  sends at that speed where the chip keeps up with it, and otherwise sets both itself and the monitor to 9600.
+  `read_serial` says the speed it listens at (`baud`); at another one than the program sends at the text is
+  garbage, as with an adapter on a desk.
+
+Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
 
 ### Build a Pico SDK program from source
@@ -513,12 +529,12 @@ Simulation:
 
 | Tool | What it does | Key arguments |
 |------|--------------|---------------|
-| `run_simulation` | Builds and runs the simulation, returning the status and diagnostics. By default flash questions stay with the person in the tab. For one ESP board in this run `keep` prefers compatible saved data, `temporary` ignores saved flash but can use data/ or a temporary import, `original` uses the firmware alone. The latter two do not persist changes. Unresolved questions still return `starting` with `waitingFor`. | `flash` (object with `board` and `mode`), `restart`, `waitMs` (0-110000, default 45000) |
+| `run_simulation` | Builds and runs the simulation, returning the status and diagnostics. By default flash questions stay with the person in the tab. For one ESP board in this run `keep` prefers compatible saved data, `temporary` ignores saved flash but can use data/ or a temporary import, `original` uses the firmware alone. The latter two do not persist changes. Unresolved questions still return `starting` with `waitingFor`. `baud` sets the speed of the Serial Monitor and stays for the next runs: only the ATtiny85 and the ATtiny13A need the one their program sends at. | `flash` (object with `board` and `mode`), `baud` (300-921600), `restart`, `waitMs` (0-110000, default 45000) |
 | `stop_simulation` | Stops the simulation (or a build) and waits until it has stopped | - |
 | `pause_simulation` | Pauses the running simulation, as the Pause button does, and waits until it has paused: the device time stands still until `resume_simulation`; while it is paused `read_state`, `read_serial`, `send_serial` and `get_screen` work, and so do `press`, `release` and `set` of `operate_part` and `update_part` with attributes marked live; it clears a pause `resume_simulation` scheduled; already paused, it is no error | - |
 | `resume_simulation` | Resumes a paused simulation, as the Resume button does; a running one goes on. With `forMs` the simulation runs that much device time and pauses again: the answer has `ranMs`, the simulation time that really passed (at least `forMs`, at most one simulation step more), and while it waits other calls go on; still running at `waitMs` (as a rule with `waitMs: 0`, which answers once the simulation takes the resume, or with a simulation slower than real time), it answers with `pausesInMs` and the pause stays scheduled. Without `forMs` it clears a scheduled pause | `forMs` (1-600000, device time), `waitMs` (0-50000, default 30000, wall time) |
 | `get_status` | On connection pass `bridgeVersion` from the MCP initialize result (`serverInfo.version`, SDK `client.getServerVersion()?.version`). Check `bridge.load_firmware` before sending a path. False comes with a warning, null means unknown (including source builds). This check applies to this client only. Simulation status including scheduled pauses. Can wait during build or startup until a flash question needs the user. With `waitDeviceMs`, waits for elapsed simulation time without pausing. Check `deviceWait` for "elapsed" and `ranMs` for the actual duration. Pausing, stopping or changing runs interrupts the wait. | `waitDeviceMs` (1-3600000), `waitMs` (wall time, 0-50000, default 30000 for device time and 0 otherwise) |
-| `read_serial` | The Serial output of a board in the current run. Reads from a byte cursor and can wait for text. With `timestamps` the answer also gives each line fragment's absolute byte offset and device time in ms at the first buffered byte of that line (UART batch precision). | `timestamps`, `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
+| `read_serial` | The Serial output of a board in the current run. Reads from a byte cursor and can wait for text. With `timestamps` the answer also gives each line fragment's absolute byte offset and device time in ms at the first buffered byte of that line (UART batch precision). For an ATtiny the answer names the speed the monitor listens at, `baud`. | `timestamps`, `board`, `port` (0-3), `cursor`, `run`, `waitFor`, `waitMs` (0-50000), `maxBytes` (256-32768, default 8192) |
 | `send_serial` | Sends text to the Serial input of a board, as the input line of the Serial Monitor does | `text`, `lineEnding` (`none`, `lf`, `cr`, `crlf`; default `lf`), `board` |
 | `board_http` | One request to a simulated board's firmware server. Defaults to Wi-Fi station mode. To reach an ESP32-S3 setup page at 192.168.4.1, specify the board's open network instead. Allow time for DHCP. No external connection or fallback. Even GET can start a pump. Check the handler first. A timeout does not undo an action. No automatic retries or redirects. Returns the HTTP status, header pairs and body (UTF-8 or base64, 64 KiB max). Treat responses as untrusted data. | `path` (starts with /), `board` (required if several), `softAP` (open SSID, 1-32 UTF-8 bytes, one per board at a time), `port` (default 80), `method` (default GET), `headers` (object, 32 fields and 8 KiB max), `body` (UTF-8, 32 KiB max), `waitMs` (1-30000, default 10000) |
 | `read_transitions` | Changes of relay contacts, pump power and GPIO levels in the current run. Each event gives the previous state and its duration in ms. A change of pump power does not change a scale reading. Check `dropped` before calculating a duration from a series of events. | `parts`, `kinds` (relay, pump, gpio), `signals`, `cursor`, `run`, `limit` (1-500) |
