@@ -420,9 +420,10 @@ Embassy or on the blocking HAL of the chip, rp2040-hal or rp235x-hal, and `ardui
 Arduino UNO. ESP32-C3, ESP32-C6 and the Arm cores of the Pico boards, Cortex-M0+ of the
 RP2040 and Cortex-M33 of the RP2350, are built by stable Rust 1.100.1. ESP32 and
 ESP32-S3 have the Xtensa architecture, which stable Rust does not: Espressif's build of the compiler
-is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The Arduino UNO is built by a nightly
-release, because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day,
-2026-10-31. `memoryBytes` has the flash and the RAM a program of the UNO may take, 32256 and 2048 bytes.
+is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The Arduino UNO and Nano are built by a
+nightly release, because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day,
+2026-10-31. `memoryBytes` has the flash and the RAM a program may take: 32256 and 2048 bytes on the UNO, 30720 and
+2048 on the Nano, where the bootloader has more of the flash.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
    without a Rust project gets a working example, `Cargo.toml` and the files of `src/`, in one undo
@@ -456,8 +457,8 @@ effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]`
 `ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico and the Pico 2 is on GPIO25:
 `read_state` has it as `led25`. That of the Pico W and the Pico 2 W is on their CYW43439 radio chip, not on
 a pin of the RP2040 or the RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as
-`ledWl0`. The LED of the Arduino UNO is on D13, in `read_state` as `led`. A program larger than the memory of
-the UNO ends with an error that has its size and the limit. Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
+`ledWl0`. The LED of the Arduino UNO and Nano is on D13, in `read_state` as `led`. A program larger than the
+memory of the board ends with an error that has its size and the limit. Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
 
 ### Build a Pico SDK program from source
