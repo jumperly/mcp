@@ -250,8 +250,9 @@ and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 
 Pico W and Pico 2 W run without a network: a scan finds none and a connection ends with the status "no
 such network". On the ESP8266 `WLAN.scan()` raises `OSError: scan failed` then, as its port does on a
 real module with no network around. Bluetooth is not simulated for MicroPython. Jumperly automatically
-loads the bundled official firmware for each supported board.
-Stop the simulation before switching.
+loads the bundled official firmware for each supported board. On the ESP32-S3-DevKitC-1 it follows the
+`module` attribute: octal PSRAM needs a firmware of its own, and `targets` in `get_part` names the one of
+every module. Stop the simulation before switching.
 
 1. Call `set_framework` with `{"board":"mcu1","framework":"micropython"}`, using the actual board id.
 2. Use `write_file` to replace the example in `main.py`. Optional `boot.py` runs first.
