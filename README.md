@@ -163,7 +163,8 @@ it. Restart the other agent sessions too: a bridge that still runs holds the por
 
 - The circuit edits of one tool call are one undo step in the editor (Ctrl+Z), in the same history
   as your own edits. Code files are not in the undo history (Restore below covers them). While a
-  simulation runs the circuit cannot be edited and undo is not available.
+  simulation runs only live attributes, meters and their test leads can change. All that you and the
+  agent change in one run is one undo step, and undo waits for the end of the run.
 - Before the agent first changes the circuit or the code files, the tab remembers both.
   **Restore** in the indicator menu (after a confirmation) brings them back to that moment; it
   is not available while a simulation runs. Undo after a Restore brings the circuit back (with the
