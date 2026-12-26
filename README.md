@@ -213,7 +213,7 @@ Circuit:
 | `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
 | `update_part` | Moves a part (`x`, `y`: its top-left corner, as for `add_part`), turns or flips it and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
 | `remove_parts` | Removes parts with every wire that ends on them | `ids` (1-50) |
-| `connect` | Adds wires between pins; an unknown part or pin refuses the whole call and lists every problem; the color defaults to black for ground, red for supply, green otherwise; during a simulation only test leads out of the free jacks of a meter | `wires`: 1-40 of `{ from, to, color }` |
+| `connect` | Adds wires between pins; an unknown part or pin refuses the whole call and lists every problem; the color defaults to black for ground, red for supply, green otherwise, for a test lead to black out of the COM jack and red out of any other; during a simulation only test leads out of the free jacks of a meter | `wires`: 1-40 of `{ from, to, color }` |
 | `remove_wires` | Removes wires; during a simulation only test leads | `ids` (1-50) |
 
 Code:
