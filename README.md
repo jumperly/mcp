@@ -260,8 +260,8 @@ Stop the simulation before switching.
 3. Call `run_simulation`. A loaded firmware file still wins until `remove_firmware`.
    The browser runs MicroPython 1.29.0 on the simulated MCU without submitting a compiler job.
 4. Use `read_serial` for output, tracebacks and the REPL prompt. It reads the port of the REPL by default:
-   UART0 on the ESP32 and ESP8266 boards, USB CDC on the Pico boards and the XIAO ESP32C3 (`console` in
-   `get_part`), where UART0 stays free for your program.
+   UART0 on the ESP32 and ESP8266 boards, USB CDC on the Pico boards and on the XIAO ESP32C3 and ESP32C6
+   (`console` in `get_part`), where UART0 stays free for your program.
    At the prompt call `send_serial` with `{"text":"print(6*7)","lineEnding":"cr"}`.
    Send byte 3 to interrupt or byte 4 at the prompt for a soft reset, using `lineEnding: "none"`.
 
