@@ -242,9 +242,11 @@ Code:
 
 Supported targets are ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F and ESP-01S), Raspberry
 Pi Pico (RP2040), Pico W, Pico 2 and Pico 2 W (RP2350). Check `get_part` for the available frameworks
-and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards, ESP8266, Pico W
-and Pico 2 W run without a network, and Bluetooth is not simulated for MicroPython. Jumperly
-automatically loads the bundled official firmware for each supported board.
+and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards. The ESP8266,
+Pico W and Pico 2 W run without a network: a scan finds none and a connection ends with the status "no
+such network". On the ESP8266 `WLAN.scan()` raises `OSError: scan failed` then, as its port does on a
+real module with no network around. Bluetooth is not simulated for MicroPython. Jumperly automatically
+loads the bundled official firmware for each supported board.
 Stop the simulation before switching.
 
 1. Call `set_framework` with `{"board":"mcu1","framework":"micropython"}`, using the actual board id.
@@ -413,21 +415,24 @@ Rust is offered for the boards whose Rust firmware was built by the server and r
 NodeMCU-32S (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3),
 ESP32-C3-DevKitM-1, ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO
 ESP32C6 (ESP32-C6), Raspberry Pi Pico and Pico W (RP2040), Pico 2 and Pico 2 W (RP2350), Arduino UNO
-and Nano (ATmega328P), Arduino Mega 2560 (ATmega2560), Arduino Leonardo (ATmega32U4), and the bare chips
-ATtiny85 and ATtiny13A. For them `get_part`
+and Nano (ATmega328P), Arduino Mega 2560 (ATmega2560), Arduino Leonardo (ATmega32U4), the bare chips
+ATtiny85 and ATtiny13A, and the ESP-12F module (ESP8266). For them `get_part`
 lists `rust` under `board.build.frameworks`, with `hal`, the crate that drives the chip, the compiler, the
 target, the port the example prints to and the LED it blinks. `hal` is
 `esp-hal 1.3.0` for the ESP32 boards, `embassy-rp 0.10.0` for the Pico boards, whose projects may be on
 Embassy or on the blocking HAL of the chip, rp2040-hal or rp235x-hal, `arduino-hal 0.1.0` for the
-Arduino boards, `attiny-hal 0.1.0` for the ATtiny85 and `avr-device 0.7.0` for the ATtiny13A, a crate of the
-registers of the chip: the avr-hal project has none for it. ESP32-C3, ESP32-C6 and the Arm cores of the Pico boards, Cortex-M0+ of the
+Arduino boards, `attiny-hal 0.1.0` for the ATtiny85, `avr-device 0.7.0` for the ATtiny13A, a crate of the
+registers of the chip: the avr-hal project has none for it, and `esp8266-hal 0.5.1` for the ESP-12F. ESP32-C3, ESP32-C6 and the Arm cores of the Pico boards, Cortex-M0+ of the
 RP2040 and Cortex-M33 of the RP2350, are built by stable Rust 1.100.1. ESP32 and
 ESP32-S3 have the Xtensa architecture, which stable Rust does not: Espressif's build of the compiler
-is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The AVR chips are built by a
-nightly release, because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day,
+is used, Rust 1.100.0, and `espRust` names its release, 1.100.0.0. The ESP8266 is an Xtensa chip too, which the
+current compilers no longer build for: an older Espressif build is used for it, Rust 1.80.0, `espRust` 1.80.0.0. The
+AVR chips are built by a nightly release, because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day,
 2026-10-31. `memoryBytes` has the flash and the RAM a program may take: 32256 and 2048 bytes on the UNO, 30720 and
 2048 on the Nano, where the bootloader has more of the flash, 253952 and 8192 on the Mega 2560, 28672 and 2560
-on the Leonardo, 8192 and 512 on the ATtiny85 and 1024 and 64 on the ATtiny13A, which have no bootloader.
+on the Leonardo, 8192 and 512 on the ATtiny85 and 1024 and 64 on the ATtiny13A, which have no bootloader. On the
+ESP-12F it has a third number, `instructionRam`: 983040 bytes of the flash for the code, 32512 for the code that
+runs from the RAM and 81920 for the variables and constants.
 
 1. Stop the simulation and call `set_framework` with `{"board":"mcu1","framework":"rust"}`. A board
    without a Rust project gets a working example, `Cargo.toml` and the files of `src/`, in one undo
@@ -436,21 +441,21 @@ on the Leonardo, 8192 and 512 on the ATtiny85 and 1024 and 64 on the ATtiny13A, 
 2. Edit `Cargo.toml`, `src/main.rs` and your own `.rs` modules with `write_file`. `check_cargo`
    checks the project without a build and lists the crates a project may use.
 3. Call `run_simulation`. A build takes from half a minute to a few minutes, longer for ESP32 and
-   ESP32-S3, and seconds for the AVR chips; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
+   ESP32-S3, and seconds for the AVR chips and the ESP8266; an unchanged project comes from the cache, and the limit is 300 seconds plus queue
    time. Poll `get_status` while the status is `building`.
 4. `read_serial` reads the port the project prints to: UART0 with the `uart` feature of
    `esp-println`, USB Serial/JTAG with `jtag-serial` or `auto`. On a Pico board it is the USB device
    the program makes, as the example does with `embassy-usb-logger`, and UART0 without one. On the Arduino
    UNO, Nano and Mega 2560 it is UART0, which `arduino_hal::default_serial!` opens. On the Leonardo the
    macro opens USART1 on D0 and D1, port 1: the USB socket goes into the chip itself, where a sketch prints
-   (port 3), and no crate of the list serves it. The ATtiny85 and the ATtiny13A have no UART: the program makes one on PB0
+   (port 3), and no crate of the list serves it. On the ESP-12F it is UART0 at 115200 baud, port 0. The ATtiny85 and the ATtiny13A have no UART: the program makes one on PB0
    (`src/serial.rs` of the example), where the Serial Monitor listens as a USB-UART adapter, port 0.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
    files of both stay in the set, and each build takes its own.
 
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
-feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `rp2040`, `rp235xa`, `atmega328p`, `atmega2560`, `atmega32u4`,
+feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `esp8266`, `rp2040`, `rp235xa`, `atmega328p`, `atmega2560`, `atmega32u4`,
 `attiny85`, `attiny13a`) and the board feature of `arduino-hal` (`arduino-uno`, `arduino-nano`, `arduino-mega2560`,
 `arduino-leonardo`, and `trinket` for the ATtiny85) follow the board, and another one is replaced with a warning.
 A crate of another family, such as `esp-hal` on the Pico 2, is an error (`dependency.board`). Code of
@@ -465,7 +470,8 @@ effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]`
 `ESP_<CRATE>_CONFIG_<OPTION>` options of the esp-rs crates. The LED of the Pico and the Pico 2 is on GPIO25:
 `read_state` has it as `led25`. That of the Pico W and the Pico 2 W is on their CYW43439 radio chip, not on
 a pin of the RP2040 or the RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as
-`ledWl0`. The LED of the Arduino boards is on D13, in `read_state` as `led`. A program larger than the
+`ledWl0`. The LED of the Arduino boards is on D13, in `read_state` as `led`, and that of the ESP-12F on GPIO2,
+also `led`, which lights at a low level. A program larger than the
 memory of the board ends with an error that has its size and the limit. `avr-progmem` reads the first 64 KB of
 the flash alone: on the Mega 2560 keep the constants it reads below 64 KB in total, the code may take the rest.
 
@@ -489,6 +495,22 @@ stack that grows into the variables spoils them without a message, as on the chi
 are left for the stack; the example needs 26 of them, a program with interrupts 45 to 60. Texts in quotes take their bytes
 of the RAM: keep them in the flash with `progmem!` of `avr-progmem`, as the example does. The lines come with the builds of
 a sketch as well, and not with a build from the cache, which has no log.
+
+The ESP-12F is a bare module: wire 3.3 V to `VCC` and `GND`, and 10 kOhm resistors from `EN` and `RST` to `VCC` and
+from `GPIO15` to `GND`, or it does not start. A program for its ESP8266 has rules of its own:
+
+- `edition` is 2015, 2018 or 2021: the compiler is from before 2024, and so is its syntax (`core::ptr::addr_of!`
+  instead of `&raw const`).
+- The crate has the pins, timers, UART, SPI and the flash, and no ADC, PWM, I2C or Wi-Fi. I2C comes from `bitbang-hal`, as
+  for an SSD1306 display. `TIMER.timers()` gives two timers: take the first one for `bitbang-hal` and interrupts,
+  because the second does not start over by itself.
+- Constants and texts are in the RAM with the variables: `build.memory` has the three numbers of a build. A
+  `static` put into the flash is read by whole 32-bit words only, a read of a byte stops the program.
+- The code of an `#[interrupt]` function is in the flash. One that may come while the program erases or writes the
+  flash needs `#[ram]` as well: a real chip cannot take code from the flash then. The simulator writes the flash
+  at once and does not show the mistake.
+- There is no heap, and `AtomicU32` has `load` and `store` only: share a value with an interrupt through
+  `xtensa_lx::mutex::CriticalSectionMutex`.
 
 Compiler errors come in `build.diagnostics` with `file`, `line` and `col`. Wi-Fi and Bluetooth are not available from Rust,
 and the build has no LittleFS image.
