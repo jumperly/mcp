@@ -191,9 +191,10 @@ Common rules:
 - A pin is `"partId:pin"`, for example `"mcu1:D13"` or `"led1:A"`; pin aliases work too.
 - `add_part` takes `x`, `y`: canvas pixels of the part's top-left corner on a 10 px grid. Without
   them a part goes to a free spot, and wires find their own paths.
-- During a simulation the circuit is frozen but for live attributes and the test leads of a meter:
-  `connect` puts a wire from a free jack of it (a pin marked `lead` in `get_part`) onto any pin,
-  `remove_wires` takes it out. So a running circuit is measured in one place after another.
+- During a simulation the circuit is frozen but for live attributes and meters, the parts whose pins
+  are all marked `lead` in `get_part`: `add_part` puts one beside the circuit, `connect` puts a wire
+  from a free jack of it onto any pin, `remove_wires` takes it out. So a running circuit is measured
+  in one place after another.
 - Parts marked beta in the editor are left out: `search_parts` does not list them and `add_part`
   refuses them.
 
@@ -210,9 +211,9 @@ Circuit:
 |------|--------------|---------------|
 | `get_circuit` | The open project: its name, whether it can be edited, the simulation status, boards, parts (`firmware` on a board that runs a loaded firmware file), wires (`loose` on a test lead that touches nothing now), nets, wires with an end on no pin, circuit warnings | - |
 | `get_picture` | A PNG of the circuit as the export draws it (not the state of a running simulation) and how its pixels map to the canvas | `maxSize` (256-2048, default 1024) |
-| `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
-| `update_part` | Moves a part (`x`, `y`: its top-left corner, as for `add_part`), turns or flips it and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
-| `remove_parts` | Removes parts with every wire that ends on them | `ids` (1-50) |
+| `add_part` | Places a part: at `x`, `y`, or at a free spot next to the circuit or next to the part `near`; returns its id, rectangle and pins; during a simulation only a meter | `type`, `attrs`, `x`, `y`, `near`, `rotate` (0, 90, 180, 270) |
+| `update_part` | Moves a part (`x`, `y`: its top-left corner, as for `add_part`), turns or flips it and sets its attributes; the wires of a moved part get new paths; during a simulation only live attributes, and a meter as a whole | `id`, `x`, `y`, `rotate`, `flip`, `attrs` |
+| `remove_parts` | Removes parts with every wire that ends on them; during a simulation only a meter | `ids` (1-50) |
 | `connect` | Adds wires between pins; an unknown part or pin refuses the whole call and lists every problem; the color defaults to black for ground, red for supply, green otherwise, for a test lead to black out of the COM jack and red out of any other; during a simulation only test leads out of the free jacks of a meter | `wires`: 1-40 of `{ from, to, color }` |
 | `remove_wires` | Removes wires; during a simulation only test leads | `ids` (1-50) |
 
