@@ -599,6 +599,29 @@ core 3.1.0 and [Rust projects](#build-rust-from-source). It takes no other frame
 - `operate_part` presses `user` (B1, `PC13`, low while it is held) and `reset` (B2), takes the cap of `jp6-jumper` off and
   puts it back, and moves the cap of JP5 to `jp5-stlk`, `jp5-vin`, `jp5-e5v` or `jp5-chg`, the source of the 5 V.
 
+### ST NUCLEO-L031K6
+
+`board-nucleo-l031k6-mb1180` (STM32L031K6T6, a Cortex-M0+ at 32 MHz) is a board of the size of an Arduino Nano. It runs
+Arduino sketches built with the STM32duino core 3.1.0 and takes no other framework.
+
+- Pins go by the names of the Arduino headers (`mcu1:D13`, `mcu1:A0`) or by their places (`mcu1:CN3.12`).
+- `Serial` is USART2, which the ST-LINK of the board carries to the computer: port 0 of `read_serial` and `send_serial`.
+  It sends from `PA2`, the pin of `A7`: a sketch that prints leaves `A7` alone. LPUART1 is port 1.
+- The chip has no USB. The connector belongs to the ST-LINK, so there is no `usbMode`, `Keyboard` or `Mouse`.
+- The flash is 32 KB and the RAM 8 KB. A program that does not fit stops the build, and the error says how many bytes are
+  too many. A screen buffer of 1 KB for an SSD1306 takes an eighth of the RAM.
+- `EEPROM.h` writes to the 1 KB EEPROM of the chip. A new build leaves it as it is.
+- The logic is 3.3 V. `A0`, `A3`, `A4`, `A7`, `D4`, `D7` and `D8` do not stand 5 V. The board joins `A4` with `D4` and `A5`
+  with `D5`; `D7` and `D8` are at the 32 kHz crystal until the attribute `d7d8` is `gpio`.
+- `+5V` has about 4.7 V when the board runs from USB, as a diode stands before it. A servo or a stepper needs a supply of
+  its own, with the grounds joined.
+- `analogWrite()` works on one pin of a timer channel at a time: `A0`, `A4`, `D9` share one, and so do `A1`, `D13`; `A7`,
+  `D3`; `A2`, `D6`; `A5`, `D1`, `D12`; `A6`, `D0`, `D11`. The pin that came first has the PWM.
+- Adafruit NeoPixel is too slow at 32 MHz for WS2812 LEDs. The template "Rainbow ring" of this board has a sender that
+  keeps the time.
+- `operate_part` presses `reset` (B1). The jumper JP1, the supply of the chip, is the attribute `jp1`: `update_part`
+  changes it during a run too.
+
 A Rust program has rules of its own there:
 
 - It names the pins of the chip, not the sockets: `D13` is `p.PA5`, `D9` is `p.PC7`, B1 is `p.PC13`. Several lines may share one
