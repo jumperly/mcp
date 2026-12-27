@@ -581,6 +581,22 @@ A Rust program has rules of its own there:
 
 `get_part` returns the support table of the chip: what works in full, in part or not at all.
 
+### ST NUCLEO-C031C6
+
+`board-st-nucleo-c031c6-mb1717` (STM32C031C6T6, a Cortex-M0+ at 48 MHz) runs Arduino sketches built with the STM32duino
+core 3.1.0. It takes no other framework yet.
+
+- Pins go by the names of the Arduino headers (`mcu1:D13`, `mcu1:A0`) or by their places (`mcu1:CN9.7`).
+- `Serial` is USART2, which the ST-LINK of the board carries to the computer: port 0 of `read_serial` and `send_serial`.
+  USART1 on `D0` and `D1` is port 1.
+- The chip has no USB. The connector belongs to the ST-LINK, so there is no `usbMode`, `Keyboard` or `Mouse`.
+- The flash is 32 KB and the RAM 12 KB. A program that does not fit stops the build, and the error says how many bytes are
+  too many. Adafruit SSD1306 with its fonts takes most of the flash.
+- `analogWrite()` works on one pin of a timer channel at a time: `D1`, `D3`, `D8`, `D10` share one, and so do `D7`, `D11`,
+  `D13`; `D5`, `D12`, `D15`; `D6`, `D9`, `D14`. The pin that came first has the PWM.
+- `operate_part` presses `user` (B1, `PC13`, low while it is held) and `reset` (B2), takes the cap of `jp6-jumper` off and
+  puts it back, and moves the cap of JP5 to `jp5-stlk`, `jp5-vin`, `jp5-e5v` or `jp5-chg`, the source of the 5 V.
+
 ### Firmware file
 
 | Tool | What it does | Key arguments |
