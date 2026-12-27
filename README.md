@@ -425,22 +425,23 @@ Rust is offered for the boards whose Rust firmware was built by the server and r
 (ESP32), ESP32-S3-DevKitC-1, YD-ESP32-S3 and Seeed Studio XIAO ESP32S3 (ESP32-S3), ESP32-C3-DevKitM-1,
 ESP32-C3-DevKitC-02, ESP32-C3 Super Mini and XIAO ESP32C3 (ESP32-C3), XIAO ESP32C6 (ESP32-C6), Raspberry Pi Pico and
 Pico W (RP2040), Pico 2 and Pico 2 W (RP2350), Arduino UNO and Nano (ATmega328P), Arduino Mega 2560 (ATmega2560),
-Arduino Leonardo (ATmega32U4), the bare chips ATtiny85 and ATtiny13A, the modules ESP-12F and ESP-01S (ESP8266), and the
-STM32 Blue Pill (STM32F103C8T6). For them `get_part` lists `rust` under `board.build.frameworks`, with `hal`, the crate
+Arduino Leonardo (ATmega32U4), the bare chips ATtiny85 and ATtiny13A, the modules ESP-12F and ESP-01S (ESP8266), the
+STM32 Blue Pill (STM32F103C8T6) and the ST NUCLEO-C031C6 (STM32C031C6T6). For them `get_part` lists `rust` under `board.build.frameworks`, with `hal`, the crate
 that drives the chip, the compiler, the target, the port the example prints to and the LED it blinks. `hal` is `esp-hal
 1.3.0` for the ESP32 boards, `embassy-rp 0.10.0` for the Pico boards, whose projects may be on Embassy or on the
-blocking HAL of the chip, rp2040-hal or rp235x-hal, `embassy-stm32 0.6.0` for the Blue Pill, whose projects may be on
-Embassy or on stm32f1xx-hal, `arduino-hal 0.1.0` for the Arduino boards, `attiny-hal 0.1.0` for the ATtiny85,
+blocking HAL of the chip, rp2040-hal or rp235x-hal, `embassy-stm32 0.6.0` for the STM32 boards (projects for the
+Blue Pill may be on stm32f1xx-hal as well), `arduino-hal 0.1.0` for the Arduino boards, `attiny-hal 0.1.0` for the ATtiny85,
 `avr-device 0.7.0` for the ATtiny13A, a crate of the registers of the chip: the avr-hal project has none for it, and
-`esp8266-hal 0.5.1` for the ESP-12F and the ESP-01S. ESP32-C3, ESP32-C6 and the Arm cores, Cortex-M0+ of the RP2040,
-Cortex-M33 of the RP2350 and Cortex-M3 of the Blue Pill, are built by stable Rust 1.100.1. ESP32 and ESP32-S3 have the
+`esp8266-hal 0.5.1` for the ESP-12F and the ESP-01S. ESP32-C3, ESP32-C6 and the Arm cores, Cortex-M0+ of the RP2040
+and the NUCLEO-C031C6, Cortex-M33 of the RP2350 and Cortex-M3 of the Blue Pill, are built by stable Rust 1.100.1. ESP32 and ESP32-S3 have the
 Xtensa architecture, which stable Rust does not: Espressif's build of the compiler is used, Rust 1.100.0, and `espRust`
 names its release, 1.100.0.0. The ESP8266 is an Xtensa chip too, which the current compilers no longer build for: an
 older Espressif build is used for it, Rust 1.80.0, `espRust` 1.80.0.0. The AVR chips are built by a nightly release,
 because no stable one has the core library for AVR: Rust 1.101.0, and `nightly` names its day, 2026-10-31. `memoryBytes`
 has the flash and the RAM a program may take: 32256 and 2048 bytes on the UNO, 30720 and 2048 on the Nano, where the
 bootloader has more of the flash, 253952 and 8192 on the Mega 2560, 28672 and 2560 on the Leonardo, 8192 and 512 on the
-ATtiny85 and 1024 and 64 on the ATtiny13A, which have no bootloader, and 65536 and 20480 on the Blue Pill. On the
+ATtiny85 and 1024 and 64 on the ATtiny13A, which have no bootloader, 65536 and 20480 on the Blue Pill and 32768 and 12288 on
+the NUCLEO-C031C6. On the
 ESP-12F and the ESP-01S it has a third number, `instructionRam`: 983040 bytes of the flash for the code, 32512 for the
 code that runs from the RAM and 81920 for the variables and constants. The two have the same numbers: the chip sees no
 more than the first megabyte of a larger flash as code.
@@ -460,14 +461,15 @@ more than the first megabyte of a larger flash as code.
    `arduino_hal::default_serial!` opens. On the Leonardo the macro opens USART1 on D0 and D1, port 1: the USB socket
    goes into the chip itself, where a sketch prints (port 3), and no crate of the list serves it. On the ESP-12F and the
    ESP-01S it is UART0 at 115200 baud, port 0. On the Blue Pill it is USART1 on PA9, port 0, unless the project has a
-   crate of a USB serial port: then port 3. The ATtiny85 and the ATtiny13A have no UART: the program makes one on PB0
+   crate of a USB serial port: then port 3. On the NUCLEO-C031C6 it is always USART2, port 0, which its ST-LINK carries
+   to the computer. The ATtiny85 and the ATtiny13A have no UART: the program makes one on PB0
    (`src/serial.rs` of the example), where the Serial Monitor listens as a USB-UART adapter, port 0.
 5. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The
    files of both stay in the set, and each build takes its own.
 
 The project is a `no_std` Cargo package with one binary. The build has no network: `[dependencies]`
 takes only the crates of `allowedCrates` in their pinned versions, with the listed features. The chip
-feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `esp8266`, `rp2040`, `rp235xa`, `stm32f103c8`, `atmega328p`, `atmega2560`,
+feature (`esp32`, `esp32s3`, `esp32c3`, `esp32c6`, `esp8266`, `rp2040`, `rp235xa`, `stm32f103c8`, `stm32c031c6`, `atmega328p`, `atmega2560`,
 `atmega32u4`, `attiny85`, `attiny13a`) and the board feature of `arduino-hal` (`arduino-uno`, `arduino-nano`, `arduino-mega2560`,
 `arduino-leonardo`, and `trinket` for the ATtiny85) follow the board, and another one is replaced with a warning.
 A crate of another family, such as `esp-hal` on the Pico 2, is an error (`dependency.board`). Code of
@@ -483,7 +485,7 @@ effective value. `esp-config.toml` in the root of an ESP32 project holds `[env]`
 `read_state` has it as `led25`. That of the Pico W and the Pico 2 W is on their CYW43439 radio chip, not on
 a pin of the RP2040 or the RP2350: a program lights it through the `cyw43` driver, and `read_state` has it as
 `ledWl0`. The LED of the Arduino boards is on D13, in `read_state` as `led`, and that of the ESP-12F and the ESP-01S on GPIO2,
-also `led`, which lights at a low level, as that of the Blue Pill on PC13 does. A program larger than the
+also `led`, which lights at a low level, as that of the Blue Pill on PC13 does; LD4 of the NUCLEO-C031C6 on PA5 lights at a high level. A program larger than the
 memory of the board ends with an error that has its size and the limit. `avr-progmem` reads the first 64 KB of
 the flash alone: on the Mega 2560 keep the constants it reads below 64 KB in total, the code may take the rest.
 
@@ -584,7 +586,7 @@ A Rust program has rules of its own there:
 ### ST NUCLEO-C031C6
 
 `board-st-nucleo-c031c6-mb1717` (STM32C031C6T6, a Cortex-M0+ at 48 MHz) runs Arduino sketches built with the STM32duino
-core 3.1.0. It takes no other framework yet.
+core 3.1.0 and [Rust projects](#build-rust-from-source). It takes no other framework.
 
 - Pins go by the names of the Arduino headers (`mcu1:D13`, `mcu1:A0`) or by their places (`mcu1:CN9.7`).
 - `Serial` is USART2, which the ST-LINK of the board carries to the computer: port 0 of `read_serial` and `send_serial`.
@@ -596,6 +598,20 @@ core 3.1.0. It takes no other framework yet.
   `D13`; `D5`, `D12`, `D15`; `D6`, `D9`, `D14`. The pin that came first has the PWM.
 - `operate_part` presses `user` (B1, `PC13`, low while it is held) and `reset` (B2), takes the cap of `jp6-jumper` off and
   puts it back, and moves the cap of JP5 to `jp5-stlk`, `jp5-vin`, `jp5-e5v` or `jp5-chg`, the source of the 5 V.
+
+A Rust program has rules of its own there:
+
+- It names the pins of the chip, not the sockets: `D13` is `p.PA5`, `D9` is `p.PC7`, B1 is `p.PC13`. Several lines may share one
+  interrupt: that of B1 is `EXTI4_15`.
+- The chip runs at 12 MHz until the program sets `config.rcc`. Take 48 MHz from the crystal of the board (`Hse` with
+  `HseMode::Oscillator`, `Sysclk::HSE`): with `HsiSysDiv::DIV1` the crate raises the clock before the wait states of the flash, and
+  the simulator warns of it.
+- Keep the chip at 24 MHz or less when the program uses the ADC. embassy-stm32 0.6.0 writes `ADC_CCR` of this chip to a wrong
+  address, so the ADC has no divider, and `enable_vrefint` and `enable_temperature` turn nothing on. To read them, set bit 22 or 23
+  of the register at `0x4001_2708` after `Adc::new`.
+- The clock of Embassy takes a timer. `time-driver-any` takes TIM3; write `time-driver-tim1` when the program needs TIM3 for PWM.
+- The Cortex-M0+ has no atomic swap: `static_cell` and counters need `portable-atomic` with its feature `critical-section`.
+- `SampleTime` of the ADC has the names of another family, and the chip samples for a shorter time: `CYCLES47_5` is 19.5 cycles.
 
 ### Firmware file
 
