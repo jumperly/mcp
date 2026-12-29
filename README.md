@@ -246,10 +246,10 @@ Code:
 
 Supported targets are ESP32, ESP32-S3, ESP32-C3, ESP32-C6, ESP8266 (ESP-12F and ESP-01S), Raspberry
 Pi Pico (RP2040), Pico W, Pico 2 and Pico 2 W (RP2350). Check `get_part` for the available frameworks
-and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards. The ESP8266,
-Pico W and Pico 2 W run without a network: a scan finds none and a connection ends with the status "no
-such network". On the ESP8266 `WLAN.scan()` raises `OSError: scan failed` then, as its port does on a
-real module with no network around. Bluetooth is not simulated for MicroPython. Jumperly automatically
+and for `wifi` and `bluetooth` of the MicroPython one: Wi-Fi works on the ESP32 boards, the Pico W and
+the Pico 2 W. The ESP8266 runs without a network: a connection ends with the status "no such network",
+and `WLAN.scan()` raises `OSError: scan failed`, as its port does on a real module with no network
+around. Bluetooth is not simulated for MicroPython. Jumperly automatically
 loads the bundled official firmware for each supported board. On the ESP32-S3-DevKitC-1 and YD-ESP32-S3 it
 follows the `module` attribute: octal PSRAM needs a firmware of its own, and `targets` in `get_part` names
 the one of every module. Stop the simulation before switching.
@@ -548,7 +548,8 @@ A Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W takes a C or C++ program for the
 2. Edit `main.c` and your own `.c`, `.cpp` and `.h` files of the root with `write_file`: up to 32 files,
    512 KiB. `get_part` lists the SDK libraries of the board: the build links all of them, so a program
    only needs the `#include`. The server has a CMake project of its own and takes none from you. There
-   is no lwIP and no Wi-Fi network.
+   is no lwIP: on a Pico W and a Pico 2 W a program finds the Wi-Fi network of the board and joins it,
+   but sends and receives nothing over it. Arduino sketches and MicroPython do.
 3. Call `run_simulation`, then `read_serial`: `printf` goes to USB CDC.
 4. To return to Arduino, call `set_framework` with `{"board":"mcu1","framework":"arduino"}`. The files
    of both stay in the set. The sketch and `libraries.txt` are no part of a Pico SDK build, and a `.c`
