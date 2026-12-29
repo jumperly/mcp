@@ -636,7 +636,8 @@ framework.
 - Adafruit NeoPixel is too slow at 32 MHz for WS2812 LEDs. The template "Rainbow ring" of this board has a sender that
   keeps the time.
 - `operate_part` presses `reset` (B1). The jumper JP1, the supply of the chip, is the attribute `jp1`: `update_part`
-  changes it during a run too.
+  changes it during a run too. So is the jumper a new board has on `D2` and `GND`: with the attribute `d2Jumper` on, `D2`
+  is at ground. It is off by default.
 
 A Rust program has rules of its own there:
 
